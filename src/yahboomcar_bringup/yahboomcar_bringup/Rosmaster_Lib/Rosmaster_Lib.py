@@ -36,7 +36,7 @@ class Rosmaster:
                     if buf[0] != self.HEAD:
                         buf = buf[1:]
                         continue
-                    total = buf[2] + 3
+                    total = buf[2] + 2
                     if len(buf) < total:
                         break
                     self._parse(buf[:total])
