@@ -82,10 +82,13 @@ class yahboomcar_driver(Node):
         # 下发线速度和角速度
         # Issue linear vel and angular vel
 		vx = msg.linear.x*1.0
-        #vy = msg.linear.y/1000.0*180.0/3.1416    #Radian system
-		vy = msg.linear.y*1.0
-		angular = msg.angular.z*1.0    # wait for change
-		self.car.set_car_motion(vx, vy, angular)
+		angular = msg.angular.z*1.0
+		# 电机速度走 FUNC_MOTOR (m1/m2)
+		self.car.set_car_motion(vx, 0, 0)
+		# 舵机转向走 FUNC_AKM_STEER_ANGLE
+		# angular.z (rad/s) 映射到舵机角度 (±45°)
+		steer_angle = angular * 22.5  # 2.0 rad/s -> 45 deg
+		self.car.set_ackerman_steering(steer_angle)
 		# self.car.set_car_motion(vx*1.8, vy, angular)
 		# self.get_logger().info("cmd_vel_callback: vx = {}, vy = {}, angular = {},".format(vx, vy, angular))
         #print(self.nav_use_rotvel)

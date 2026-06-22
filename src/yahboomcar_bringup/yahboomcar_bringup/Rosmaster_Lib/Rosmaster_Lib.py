@@ -4,6 +4,7 @@ class Rosmaster:
     HEAD = 0xFF
     DEVICE_ID = 0xFC
     FUNC_MOTOR = 0x10
+    FUNC_AKM_STEER_ANGLE = 0x31
     FUNC_REPORT_SPEED = 0x0A
 
     def __init__(self, car_type=1, com='/dev/myserial', delay=0.002, debug=False):
@@ -61,6 +62,13 @@ class Rosmaster:
         m4 = max(-100, min(100, int(vz * 100)))
         data = struct.pack('<bbbb', m1, m2, m3, m4)
         self._send(self.FUNC_MOTOR, data)
+
+    
+    def set_ackerman_steering(self, angle):
+        """Set Ackermann steering angle. angle: -45 to +45 degrees"""
+        angle = max(-45, min(45, int(angle)))
+        data = struct.pack('<bb', 1, angle)
+        self._send(self.FUNC_AKM_STEER_ANGLE, data)
 
     def set_colorful_effect(self, *a, **kw):
         pass

@@ -18,7 +18,7 @@ def generate_launch_description():
         parameters=[os.path.join(get_package_share_directory('yahboomcar_bringup'), 'param', 'ekf_odom_only.yaml')],
         remappings=[('/odometry/filtered', '/odom')])
     slam = Node(package='slam_toolbox', executable='async_slam_toolbox_node', name='slam_toolbox',
-        parameters=[{'odom_frame':'odom','base_frame':'base_link','scan_topic':'/scan','map_start_pose':[0.0,0.0,0.0],'mode':'mapping'}])
+        parameters=[{'odom_frame':'odom','base_frame':'base_link','scan_topic':'/scan','map_start_pose':[0.0,0.0,0.0],'mode':'mapping','transform_timeout':0.5,'minimum_time_interval':0.5,'throttle_scans':1,'tf_buffer_duration':30.0,'resolution':0.05,'max_laser_range':20.0,'map_update_interval':2.0,'transform_publish_period':0.05}])
     joy = Node(package='yahboomcar_ctrl', executable='yahboom_joy_X3', name='joy_ctrl')
     rsp = Node(package='robot_state_publisher', executable='robot_state_publisher', parameters=[{'robot_description': robot_desc}])
     return LaunchDescription([driver, base, lidar, ekf, slam, joy, rsp])
