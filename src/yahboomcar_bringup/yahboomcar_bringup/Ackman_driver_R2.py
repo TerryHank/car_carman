@@ -84,7 +84,7 @@ class yahboomcar_driver(Node):
 		# FUNC_MOTION → STM32 Ackerman_Ctrl() 解算
 		# Vx: mm/s, Vy: 舵机角度(deg), Vz: 0(由固件处理)
 		vx = msg.linear.x * 1000.0
-		vy = msg.angular.z * 45.0   # 1.0 rad/s → 45°
+		vy = -msg.angular.z * 45.0   # 1.0 rad/s → 45°
 		self.car.set_motion(vx, vy, 0)
 		# self.car.set_car_motion(vx*1.8, vy, angular)
 		# self.get_logger().info("cmd_vel_callback: vx = {}, vy = {}, angular = {},".format(vx, vy, angular))
