@@ -78,7 +78,7 @@ class yahboomcar_driver(Node):
 		if not isinstance(msg, Twist): return
         # 下发线速度和角速度
         # Issue linear vel and angular vel
-		vx = msg.linear.x*(-1.0)
+		vx = msg.linear.x*1.0   # fixed: removed negation
         #vy = msg.linear.y/1000.0*180.0/3.1416    #Radian system
 		vy = msg.linear.y*1.0
 		angular = msg.angular.z*1.0     # wait for chang
