@@ -10,7 +10,7 @@ from ament_index_python.packages import get_package_share_directory, get_package
 def generate_launch_description():
     urdf = str(get_package_share_path('yahboomcar_description') / 'urdf/yahboomcar_X3.urdf')
     robot_desc = ParameterValue(Command(['xacro ', urdf]), value_type=str)
-    driver = Node(package='yahboomcar_bringup', executable='Mcnamu_driver_X3', name='driver_node')
+    driver = Node(package='yahboomcar_bringup', executable='Ackman_driver_R2', name='driver_node')
     base = Node(package='yahboomcar_base_node', executable='base_node_X3', name='base_node', parameters=[{'pub_odom_tf': False}])
     lidar = IncludeLaunchDescription(PythonLaunchDescriptionSource(
         os.path.join(get_package_share_directory('rplidar_ros'), 'launch', 'rplidar_s3_udp_launch.py')))

@@ -9,7 +9,7 @@ def generate_launch_description():
     bringup_dir = get_package_share_directory('yahboomcar_bringup')
 
     driver_node = Node(
-        package='yahboomcar_bringup', executable='Mcnamu_driver_X3')
+        package='yahboomcar_bringup', executable='Ackman_driver_R2')
 
     base_node = Node(
         package='yahboomcar_base_node', executable='base_node_X3',

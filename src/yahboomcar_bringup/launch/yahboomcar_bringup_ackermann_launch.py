@@ -73,7 +73,7 @@ def generate_launch_description():
     # Ackermann driver (car_type=5)
     driver_node = Node(
         package='yahboomcar_bringup',
-        executable='Mcnamu_driver_X3',
+        executable='Ackman_driver_R2',
     )
 
     base_node = Node(
