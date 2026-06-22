@@ -4,6 +4,7 @@ class Rosmaster:
     HEAD = 0xFF
     DEVICE_ID = 0xFC
     FUNC_MOTOR = 0x10
+    FUNC_MOTION = 0x12
     FUNC_REPORT_SPEED = 0x0A
 
     def __init__(self, car_type=1, com='/dev/myserial', delay=0.002, debug=False):
@@ -61,6 +62,12 @@ class Rosmaster:
         m4 = max(-100, min(100, int(vz * 100)))
         data = struct.pack('<bbbb', m1, m2, m3, m4)
         self._send(self.FUNC_MOTOR, data)
+
+    def set_motion(self, vx, vy, vz):
+        """FUNC_MOTION: Vx(mm/s), Vy(steer deg), Vz(angular rate). STM32 handles Ackermann kinematics."""
+        parm = 0
+        data = struct.pack('<Bhhh', parm, int(vx), int(vy), int(vz))
+        self._send(self.FUNC_MOTION, data)
 
     def set_colorful_effect(self, *a, **kw):
         pass

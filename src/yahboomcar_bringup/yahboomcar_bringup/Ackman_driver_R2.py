@@ -81,9 +81,11 @@ class yahboomcar_driver(Node):
 		if not isinstance(msg, Twist): return
         # 下发线速度和角速度
         # Issue linear vel and angular vel
-		# R2 Ackermann 硬件通道映射: M3=电机, M4=舵机
-		# set_car_motion(vx,vy,vz): vx→M1/M2, vy→M3, vz→M4
-		self.car.set_car_motion(0, msg.linear.x, msg.angular.z)
+		# FUNC_MOTION → STM32 Ackerman_Ctrl() 解算
+		# Vx: mm/s, Vy: 舵机角度(deg), Vz: 0(由固件处理)
+		vx = msg.linear.x * 1000.0
+		vy = msg.angular.z * 45.0   # 1.0 rad/s → 45°
+		self.car.set_motion(vx, vy, 0)
 		# self.car.set_car_motion(vx*1.8, vy, angular)
 		# self.get_logger().info("cmd_vel_callback: vx = {}, vy = {}, angular = {},".format(vx, vy, angular))
         #print(self.nav_use_rotvel)
