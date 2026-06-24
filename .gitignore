@@ -1,3 +1,39 @@
+# Build, install and log directories
+build/
+install/
+log/
+
+# Colcon/ROS
+devel/
+install/
+build/
+log/
+
+# Python
+*.pyc
+__pycache__/
+*.egg-info/
+
+# Editor and OS files
+.vscode/
+*.swp
+*.bak
+*.tmp
+.DS_Store
+
+# Backups and large local files
+backups/
+
+# Binaries, firmware and outputs
+*.axf
+*.bin
+*.hex
+*.o
+*.d
+output/
+
+# Meshes and generated artifacts
+*.stl
 build/
 install/
 log/

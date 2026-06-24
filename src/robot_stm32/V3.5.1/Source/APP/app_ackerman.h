@@ -4,11 +4,11 @@
 #include "stdint.h"
 
 // 阿克曼车底盘间距
-#define AKM_WIDTH                      (215.0f)     // 毫米 轮距(短边)
-#define AKM_LENGTH                     (360.0f)     // 毫米 轴距(长边)
+#define AKM_WIDTH                      (245.400f)     // 毫米 轮距(短边)
+#define AKM_LENGTH                     (362.296f)     // 毫米 轴距(长边)
 
 // 阿克曼小车轮子转一整圈的位移，单位为MM (轮径106mm)
-#define AKM_CIRCLE_MM                  (333.0f)
+#define AKM_CIRCLE_MM                  (367.74f)
 
 // 舵机ID和初始化角度
 #define AKM_ANGLE_ID                   (PWMServo_ID_S1)

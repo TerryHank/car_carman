@@ -216,21 +216,7 @@ void Encoder_Get_ALL(int* Encoder_all)
 // ���±������ļ�����ֵ��
 void Encoder_Update_Count(void)
 {
-	if (Motion_Get_Car_Type() == CAR_MECANUM_MAX)
-	{
-		g_Encoder_M1_Now -= Encoder_Read_CNT(MOTOR_ID_M1);
-		// g_Encoder_M1_Now += Encoder_Read_CNT(MOTOR_ID_M1);
-
-		// g_Encoder_M2_Now -= Encoder_Read_CNT(MOTOR_ID_M2);
-		g_Encoder_M2_Now += Encoder_Read_CNT(MOTOR_ID_M2);
-
-		// g_Encoder_M3_Now -= Encoder_Read_CNT(MOTOR_ID_M3);
-		g_Encoder_M3_Now += Encoder_Read_CNT(MOTOR_ID_M3);
-
-		// g_Encoder_M4_Now += Encoder_Read_CNT(MOTOR_ID_M4);
-		g_Encoder_M4_Now -= Encoder_Read_CNT(MOTOR_ID_M4);
-	}
-    else if (Motion_Get_Car_Type() == CAR_SUNRISE)
+    if (Motion_Get_Car_Type() == CAR_SUNRISE)
 	{
 		g_Encoder_M1_Now -= Encoder_Read_CNT(MOTOR_ID_M1);
 		// g_Encoder_M1_Now += Encoder_Read_CNT(MOTOR_ID_M1);
@@ -248,9 +234,9 @@ void Encoder_Update_Count(void)
 	else
 	{
 		// g_Encoder_M1_Now -= Encoder_Read_CNT(MOTOR_ID_M1);
-		g_Encoder_M1_Now += Encoder_Read_CNT(MOTOR_ID_M1);
+		g_Encoder_M1_Now -= Encoder_Read_CNT(MOTOR_ID_M1);
 
-		g_Encoder_M2_Now += Encoder_Read_CNT(MOTOR_ID_M2);
+		g_Encoder_M2_Now -= Encoder_Read_CNT(MOTOR_ID_M2);
 		// g_Encoder_M2_Now += Encoder_Read_CNT(MOTOR_ID_M2);
 
 		g_Encoder_M3_Now -= Encoder_Read_CNT(MOTOR_ID_M3);

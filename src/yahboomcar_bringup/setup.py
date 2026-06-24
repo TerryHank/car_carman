@@ -17,6 +17,7 @@ setup(
 		#(os.path.join('share','yahboomcar_description','meshes'),glob(os.path.join('meshes','*.*'))),
         (os.path.join('share','yahboomcar_description','rviz'),glob(os.path.join('rviz','*.rviz*'))),
         (os.path.join('share', package_name, 'param'), glob(os.path.join('param', '*.yaml'))),
+        (os.path.join('share', package_name, 'behavior_trees'), glob(os.path.join('behavior_trees', '*.xml'))),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -27,17 +28,16 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-        'Mcnamu_driver_X3	= yahboomcar_bringup.Mcnamu_driver_X3:main',
         'Mcnamu_driver_x1 = yahboomcar_bringup.Mcnamu_driver_x1:main',
-        'calibrate_linear_X3 = yahboomcar_bringup.calibrate_linear_X3:main', 
-        'calibrate_angular_X3 = yahboomcar_bringup.calibrate_angular_X3:main',
         'patrol_4ROS = yahboomcar_bringup.patrol_4ROS:main',
-        'patrol_a1_X3 = yahboomcar_bringup.patrol_a1_X3:main',
         'Ackman_driver_R2	= yahboomcar_bringup.Ackman_driver_R2:main',
         'calibrate_linear_R2 = yahboomcar_bringup.calibrate_linear_R2:main',
         'calibrate_angular_R2 = yahboomcar_bringup.calibrate_angular_R2:main',
         'patrol_4ROS_R2 = yahboomcar_bringup.patrol_4ROS_R2:main',
         'patrol_a1_R2 = yahboomcar_bringup.patrol_a1_R2:main',   
+        'scan_collision_filter = yahboomcar_bringup.scan_collision_filter:main',
+        'cmd_vel_safety_filter = yahboomcar_bringup.cmd_vel_safety_filter:main',
+        'sbus_debug_node = yahboomcar_bringup.sbus_debug_node:main',
         ],
     },
 )

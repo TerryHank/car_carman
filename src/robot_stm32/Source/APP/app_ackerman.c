@@ -47,7 +47,7 @@ void Ackerman_Steering_with_car(int16_t angle)
     speed_R_setup = akm_speed_fb*(1-AKM_WIDTH*tan(akm_angle)/2/AKM_LENGTH);
     speed_L_setup = Math_Limit_int(speed_L_setup, -AKM_MOTOR_MAX_SPEED, AKM_MOTOR_MAX_SPEED);
     speed_R_setup = Math_Limit_int(speed_R_setup, -AKM_MOTOR_MAX_SPEED, AKM_MOTOR_MAX_SPEED);
-    Motion_Set_Speed(speed_L_setup, speed_R_setup, 0, 0);
+    Motion_Set_Speed(speed_R_setup, speed_L_setup, 0, 0);
 }
 
 // 获取阿克曼前轮舵机转向角度
@@ -102,7 +102,7 @@ void Ackerman_Yaw_Calc(float yaw)
         speed_R2 = speed_R_setup - g_offset_yaw;
     }
     
-    Motion_Set_Speed(speed_L2, speed_R2, 0, 0);
+    Motion_Set_Speed(speed_R2, speed_L2, 0, 0);
 }
 
 
@@ -138,7 +138,7 @@ void Ackerman_Ctrl(int16_t V_x, int16_t V_y, int16_t V_z, uint8_t adjust)
     speed_L_setup = Math_Limit_int(speed_L_setup, -AKM_MOTOR_MAX_SPEED, AKM_MOTOR_MAX_SPEED);
     speed_R_setup = Math_Limit_int(speed_R_setup, -AKM_MOTOR_MAX_SPEED, AKM_MOTOR_MAX_SPEED);
     
-    Motion_Set_Speed(speed_L_setup, speed_R_setup, 0, 0);
+    Motion_Set_Speed(speed_R_setup, speed_L_setup, 0, 0);
 }
 
 // 控制阿克曼小车的运动状态

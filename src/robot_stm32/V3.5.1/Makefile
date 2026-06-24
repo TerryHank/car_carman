@@ -1,4 +1,4 @@
-# Makefile for Rosmaster STM32F103RC Firmware
+﻿# Makefile for Rosmaster STM32F103RC Firmware
 # Toolchain: arm-none-eabi-gcc
 
 PROJECT = rosmaster
@@ -61,7 +61,7 @@ LDFLAGS  = $(MCU) -specs=nano.specs -specs=nosys.specs
 LDFLAGS += -T STM32F103RC.ld
 LDFLAGS += -Wl,-Map=$(BUILD_DIR)/$(PROJECT).map,--cref
 LDFLAGS += -Wl,--gc-sections
-LDFLAGS += -lm -lc -lnosys
+LDLIBS = -lm -lc -lnosys
 
 # Source files
 C_SOURCES  = $(CMSIS_DIR)/core_cm3.c
@@ -76,7 +76,6 @@ C_SOURCES += $(APP_DIR)/app_motion.c
 C_SOURCES += $(APP_DIR)/app_pid.c
 C_SOURCES += $(APP_DIR)/app_flash.c
 C_SOURCES += $(APP_DIR)/app_sbus.c
-C_SOURCES += $(APP_DIR)/app_mecanum.c
 C_SOURCES += $(APP_DIR)/app_rgb.c
 C_SOURCES += $(APP_DIR)/app_ackerman.c
 C_SOURCES += $(APP_DIR)/app_math.c
@@ -174,7 +173,7 @@ $(BUILD_DIR)/%.o: %.s Makefile | $(BUILD_DIR)
 	$(AS) $(ASFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/$(TARGET).elf: $(OBJECTS)
-	$(LD) $(LDFLAGS) $(OBJECTS) -o $@
+	$(LD) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
 	$(SIZE) $@
 
 $(BUILD_DIR)/%.hex: $(BUILD_DIR)/%.elf

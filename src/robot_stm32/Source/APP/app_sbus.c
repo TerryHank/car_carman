@@ -1,7 +1,6 @@
 #include "app_sbus.h"
 #include "app.h"
 #include "app_motion.h"
-#include "app_mecanum.h"
 #include "app_ackerman.h"
 #include "app_fourwheel.h"
 #include "app_math.h"
@@ -169,22 +168,6 @@ void SBUS_Handle(void)
         {
             switch (Motion_Get_Car_Type())
             {
-            case CAR_MECANUM:
-            {
-                g_sbus_speed_X = value_x * 1.2;
-                g_sbus_speed_Y = value_y * 1.2;
-                g_sbus_speed_Z = value_z * 5;
-                Mecanum_Ctrl(g_sbus_speed_X, g_sbus_speed_Y, g_sbus_speed_Z, 0);
-                break;
-            }
-            case CAR_MECANUM_MAX:
-            {
-                g_sbus_speed_X = value_x * 1.2;
-                g_sbus_speed_Y = value_y * 1.2;
-                g_sbus_speed_Z = value_z * 5;
-                Mecanum_Ctrl(g_sbus_speed_X, g_sbus_speed_Y, g_sbus_speed_Z, 0);
-                break;
-            }
             case CAR_FOURWHEEL:
             {
                 g_sbus_speed_X = value_x * 1.2;
@@ -200,14 +183,6 @@ void SBUS_Handle(void)
                 g_sbus_speed_Z = 0;
                 Ackerman_Ctrl(g_sbus_speed_X, g_sbus_speed_Y, g_sbus_speed_Z, 0);
                 DEBUG("SBUS Akm Ctrl:%d, %d, %d\n", g_sbus_speed_X, g_sbus_speed_Y, g_sbus_speed_Z);
-                break;
-            }
-            case CAR_SUNRISE:
-            {
-                g_sbus_speed_X = value_x * 1.2;
-                g_sbus_speed_Y = value_y * 1.2;
-                g_sbus_speed_Z = value_z * 5;
-                Mecanum_Ctrl(g_sbus_speed_X, g_sbus_speed_Y, g_sbus_speed_Z, 0);
                 break;
             }
             default:

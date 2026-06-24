@@ -109,7 +109,7 @@ void Ackerman_Yaw_Calc(float yaw)
 // X轴速度(前正后负：±1800)，Y轴舵机角度(左正右负:±45)，Z轴速度(角速度，左正右负：±3000)
 void Ackerman_Ctrl(int16_t V_x, int16_t V_y, int16_t V_z, uint8_t adjust)
 {
-    { static int cnt=0; cnt++; if(cnt>500) { Motor_Set_Pwm(MOTOR_ID_M1, 2000); Motor_Set_Pwm(MOTOR_ID_M2, 2000); } akm_speed_fb = V_x;
+    akm_speed_fb = V_x;
     if (V_y != 0xff) 
         akm_servo_angle = Math_Limit_int(-V_y, -AKM_ANGLE_LIMIT, AKM_ANGLE_LIMIT);
     akm_angle = akm_servo_angle * AtR;

@@ -13,7 +13,6 @@
 #include "app_pid.h"
 #include "app_bat.h"
 #include "app_sbus.h"
-#include "app_mecanum.h"
 #include "app_rgb.h"
 #include "app_flash.h"
 

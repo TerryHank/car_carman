@@ -27,7 +27,7 @@ $ARMCC $CFLAGS -o build/core_cm3.o CMSIS/core_cm3.c
 $ARMASM --cpu Cortex-M3 -g -o build/startup.o CMSIS/startup_stm32f10x_hd.s
 
 # APP
-for f in main protocol app app_uart_servo app_oled app_bat app_motion app_pid app_flash app_sbus app_mecanum app_rgb app_ackerman app_math app_fourwheel app_angle; do
+for f in main protocol app app_uart_servo app_oled app_bat app_motion app_pid app_flash app_sbus app_rgb app_ackerman app_math app_fourwheel app_angle; do
     $ARMCC $CFLAGS -o build/${f}.o Source/APP/${f}.c
 done
 
@@ -66,7 +66,7 @@ $ARMLINK --cpu Cortex-M3 \
     build/startup.o build/system_stm32f10x.o build/core_cm3.o \
     build/main.o build/protocol.o build/app.o build/app_uart_servo.o build/app_oled.o \
     build/app_bat.o build/app_motion.o build/app_pid.o build/app_flash.o build/app_sbus.o \
-    build/app_mecanum.o build/app_rgb.o build/app_ackerman.o build/app_math.o \
+    build/app_rgb.o build/app_ackerman.o build/app_math.o \
     build/app_fourwheel.o build/app_angle.o \
     build/bsp.o build/bsp_beep.o build/bsp_flash.o build/bsp_timer.o build/bsp_usart.o \
     build/bsp_wdg.o build/bsp_io_i2c.o build/bsp_motor.o build/bsp_key.o \

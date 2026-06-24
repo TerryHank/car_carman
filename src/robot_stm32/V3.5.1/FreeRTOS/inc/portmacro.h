@@ -1,4 +1,4 @@
-/*
+﻿/*
  * FreeRTOS Kernel V10.4.3 LTS Patch 1
  * Copyright (C) 2020 Amazon.com, Inc. or its affiliates.  All Rights Reserved.
  *
@@ -157,24 +157,29 @@
 /* portNOP() is not required by this port. */
     #define portNOP()
 
-    #define portINLINE              __inline
+        #define portINLINE              __inline
 
     #ifndef portFORCE_INLINE
-        #define portFORCE_INLINE    __forceinline
+        #define portFORCE_INLINE    inline __attribute__( ( always_inline ) )
+    #endif
+
+    #ifndef __dsb
+        #define __dsb( x )    __asm volatile ( "dsb" ::: "memory" )
+    #endif
+
+    #ifndef __isb
+        #define __isb( x )    __asm volatile ( "isb" ::: "memory" )
+    #endif
+
+    #ifndef __clz
+        #define __clz( x )    __builtin_clz( x )
     #endif
 
 /*-----------------------------------------------------------*/
 
     static portFORCE_INLINE void vPortSetBASEPRI( uint32_t ulBASEPRI )
     {
-        __asm
-        {
-            /* Barrier instructions are not used as this function is only used to
-             * lower the BASEPRI value. */
-/* *INDENT-OFF* */
-            msr basepri, ulBASEPRI
-/* *INDENT-ON* */
-        }
+        __asm volatile ( "msr basepri, %0" :: "r" ( ulBASEPRI ) : "memory" );
     }
 /*-----------------------------------------------------------*/
 
@@ -182,30 +187,19 @@
     {
         uint32_t ulNewBASEPRI = configMAX_SYSCALL_INTERRUPT_PRIORITY;
 
-        __asm
-        {
-            /* Set BASEPRI to the max syscall priority to effect a critical
-             * section. */
-/* *INDENT-OFF* */
-            msr basepri, ulNewBASEPRI
-            dsb
-            isb
-/* *INDENT-ON* */
-        }
+        __asm volatile
+        (
+            "msr basepri, %0\n"
+            "dsb\n"
+            "isb\n"
+            :: "r" ( ulNewBASEPRI ) : "memory"
+        );
     }
 /*-----------------------------------------------------------*/
 
     static portFORCE_INLINE void vPortClearBASEPRIFromISR( void )
     {
-        __asm
-        {
-            /* Set BASEPRI to 0 so no interrupts are masked.  This function is only
-             * used to lower the mask in an interrupt, so memory barriers are not
-             * used. */
-/* *INDENT-OFF* */
-            msr basepri, # 0
-/* *INDENT-ON* */
-        }
+        __asm volatile ( "msr basepri, %0" :: "r" ( 0 ) : "memory" );
     }
 /*-----------------------------------------------------------*/
 
@@ -213,17 +207,14 @@
     {
         uint32_t ulReturn, ulNewBASEPRI = configMAX_SYSCALL_INTERRUPT_PRIORITY;
 
-        __asm
-        {
-            /* Set BASEPRI to the max syscall priority to effect a critical
-             * section. */
-/* *INDENT-OFF* */
-            mrs ulReturn, basepri
-            msr basepri, ulNewBASEPRI
-            dsb
-            isb
-/* *INDENT-ON* */
-        }
+        __asm volatile
+        (
+            "mrs %0, basepri\n"
+            "msr basepri, %1\n"
+            "dsb\n"
+            "isb\n"
+            : "=r" ( ulReturn ) : "r" ( ulNewBASEPRI ) : "memory"
+        );
 
         return ulReturn;
     }
@@ -234,13 +225,7 @@
         uint32_t ulCurrentInterrupt;
         BaseType_t xReturn;
 
-        /* Obtain the number of the currently executing interrupt. */
-        __asm
-        {
-/* *INDENT-OFF* */
-            mrs ulCurrentInterrupt, ipsr
-/* *INDENT-ON* */
-        }
+        __asm volatile ( "mrs %0, ipsr" : "=r" ( ulCurrentInterrupt ) :: "memory" );
 
         if( ulCurrentInterrupt == 0 )
         {
@@ -253,7 +238,6 @@
 
         return xReturn;
     }
-
 
 /* *INDENT-OFF* */
 #ifdef __cplusplus

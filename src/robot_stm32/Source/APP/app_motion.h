@@ -52,9 +52,9 @@ typedef struct _car_data
 typedef enum _car_type
 {
     CAR_TYPE_NONE = 0x00,       // 保留
-    CAR_MECANUM = 0x01,         // 小架构小麦轮 X3
-    CAR_MECANUM_MAX = 0x02,     // 大架构大麦轮 X3 PLUS
-    CAR_MECANUM_MINI = 0x03,    // 大架构小麦轮 无
+    CAR_TYPE_RESERVED_01 = 0x01,
+    CAR_TYPE_RESERVED_02 = 0x02,
+    CAR_TYPE_RESERVED_03 = 0x03,
     CAR_FOURWHEEL = 0x04,       // 四轮普通小车 X1
     CAR_ACKERMAN = 0x05,        // 阿克曼小车   R2
     CAR_SUNRISE = 0x06,         // 旭日派小车

@@ -1,4 +1,4 @@
-#ifndef __APP_PID_H__
+﻿#ifndef __APP_PID_H__
 #define __APP_PID_H__
 
 #include "stdint.h"
@@ -27,7 +27,7 @@ typedef struct _pid
 
     float err_next;                 //定义下一个偏差值, 增量式
     float integral;          		//定义积分值，位置式
-} pid_t;
+} motor_pid_t;
 
 typedef struct _motor_data_t
 {
@@ -52,7 +52,7 @@ typedef struct
 
 void PID_Param_Init(void);
 
-float PID_Location_Calc(pid_t *pid, float actual_val);
+float PID_Location_Calc(motor_pid_t *pid, float actual_val);
 void PID_Calc_Motor(motor_data_t* motor);
 float PID_Calc_One_Motor(uint8_t motor_id, float now_speed);
 void PID_Set_Motor_Target(uint8_t motor_id, float target);

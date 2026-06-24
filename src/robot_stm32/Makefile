@@ -76,7 +76,6 @@ C_SOURCES += $(APP_DIR)/app_motion.c
 C_SOURCES += $(APP_DIR)/app_pid.c
 C_SOURCES += $(APP_DIR)/app_flash.c
 C_SOURCES += $(APP_DIR)/app_sbus.c
-C_SOURCES += $(APP_DIR)/app_mecanum.c
 C_SOURCES += $(APP_DIR)/app_rgb.c
 C_SOURCES += $(APP_DIR)/app_ackerman.c
 C_SOURCES += $(APP_DIR)/app_math.c

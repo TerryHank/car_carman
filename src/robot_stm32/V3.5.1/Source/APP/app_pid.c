@@ -1,4 +1,4 @@
-#include "app_pid.h"
+﻿#include "app_pid.h"
 #include "app_motion.h"
 #include "bsp_motor.h"
 #include "bsp_encoder.h"
@@ -9,11 +9,136 @@
 #define PI      (3.1415926f)
 
 
-pid_t pid_motor[4];
+motor_pid_t pid_motor[4];
 
 // YAW偏航角
 PID pid_Yaw = {0, 0.4, 0, 0.1, 0, 0, 0};
 
+// Motion_Handle() runs every 10ms. These guards prevent the incremental
+// speed PID from winding up while a low-speed Ackermann wheel is stalled.
+#define PID_TARGET_ZERO_MM_S          (1.0f)
+#define PID_STALL_SPEED_MM_S          (25.0f)
+#define PID_MOVING_SPEED_MM_S         (45.0f)
+#define PID_LOW_TARGET_MIN_MM_S       (80.0f)
+#define PID_LOW_TARGET_MAX_MM_S       (650.0f)
+#define PID_TARGET_CHANGE_RESET_MM_S  (80.0f)
+#define PID_STARTUP_TICKS             (5)
+#define PID_STALL_PWM_LIMIT           (2300.0f)
+#define PID_START_PWM_M1_MIN          (1750.0f)
+#define PID_START_PWM_M1_MAX          (2200.0f)
+#define PID_START_PWM_M2_MIN          (1650.0f)
+#define PID_START_PWM_M2_MAX          (2100.0f)
+#define PID_START_PWM_DEFAULT         (760.0f)
+
+static uint8_t pid_stall_ticks[MAX_MOTOR] = {0};
+static int8_t pid_last_target_sign[MAX_MOTOR] = {0};
+static float pid_last_target_abs[MAX_MOTOR] = {0.0f};
+
+static float PID_Abs(float value)
+{
+    return value >= 0.0f ? value : -value;
+}
+
+static int8_t PID_Sign(float value)
+{
+    if (value > PID_TARGET_ZERO_MM_S) return 1;
+    if (value < -PID_TARGET_ZERO_MM_S) return -1;
+    return 0;
+}
+
+static float PID_Copy_Sign(float value, int8_t sign)
+{
+    if (sign < 0) return -value;
+    return value;
+}
+
+static float PID_Clamp_Abs(float value, float limit)
+{
+    if (value > limit) return limit;
+    if (value < -limit) return -limit;
+    return value;
+}
+
+static float PID_Ackerman_Start_PWM(uint8_t motor_id, float target_abs)
+{
+    float scale = (target_abs - PID_LOW_TARGET_MIN_MM_S) /
+                  (PID_LOW_TARGET_MAX_MM_S - PID_LOW_TARGET_MIN_MM_S);
+    if (scale < 0.0f) scale = 0.0f;
+    if (scale > 1.0f) scale = 1.0f;
+
+    if (motor_id == MOTOR_ID_M1)
+    {
+        return PID_START_PWM_M1_MIN + scale * (PID_START_PWM_M1_MAX - PID_START_PWM_M1_MIN);
+    }
+    if (motor_id == MOTOR_ID_M2)
+    {
+        return PID_START_PWM_M2_MIN + scale * (PID_START_PWM_M2_MAX - PID_START_PWM_M2_MIN);
+    }
+    return PID_START_PWM_DEFAULT;
+}
+
+static void PID_Reset_Motor_State(uint8_t motor_id)
+{
+    if (motor_id >= MAX_MOTOR) return;
+
+    pid_motor[motor_id].pwm_output = 0.0f;
+    pid_motor[motor_id].err = 0.0f;
+    pid_motor[motor_id].err_last = 0.0f;
+    pid_motor[motor_id].err_next = 0.0f;
+    pid_motor[motor_id].integral = 0.0f;
+    pid_stall_ticks[motor_id] = 0;
+    pid_last_target_sign[motor_id] = 0;
+    pid_last_target_abs[motor_id] = 0.0f;
+}
+
+static float PID_Ackerman_Low_Speed_Guard(uint8_t motor_id, float target, float actual, float pwm)
+{
+    float target_abs = PID_Abs(target);
+    float actual_abs = PID_Abs(actual);
+    int8_t target_sign = PID_Sign(target);
+
+    if (target_sign == 0)
+    {
+        PID_Reset_Motor_State(motor_id);
+        return 0.0f;
+    }
+
+    if (pid_last_target_sign[motor_id] != target_sign ||
+        PID_Abs(target_abs - pid_last_target_abs[motor_id]) > PID_TARGET_CHANGE_RESET_MM_S)
+    {
+        PID_Reset_Motor_State(motor_id);
+    }
+
+    pid_last_target_sign[motor_id] = target_sign;
+    pid_last_target_abs[motor_id] = target_abs;
+
+    if (actual_abs >= PID_MOVING_SPEED_MM_S)
+    {
+        pid_stall_ticks[motor_id] = 0;
+        return pwm;
+    }
+
+    if (target_abs >= PID_LOW_TARGET_MIN_MM_S &&
+        target_abs <= PID_LOW_TARGET_MAX_MM_S && actual_abs <= PID_STALL_SPEED_MM_S)
+    {
+        if (pid_stall_ticks[motor_id] < 255)
+        {
+            pid_stall_ticks[motor_id]++;
+        }
+
+        float startup_pwm = PID_Ackerman_Start_PWM(motor_id, target_abs);
+        if (pid_stall_ticks[motor_id] <= PID_STARTUP_TICKS &&
+            PID_Abs(pwm) < startup_pwm)
+        {
+            pwm = PID_Copy_Sign(startup_pwm, target_sign);
+        }
+
+        pwm = PID_Clamp_Abs(pwm, PID_STALL_PWM_LIMIT);
+        pid_motor[motor_id].pwm_output = pwm;
+    }
+
+    return pwm;
+}
 
 /////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////
@@ -48,7 +173,7 @@ void PID_Param_Init(void)
 }
 
 // 设置PID参数
-void PID_Set_Parm(pid_t *pid, float p, float i, float d)
+void PID_Set_Parm(motor_pid_t *pid, float p, float i, float d)
 {
     pid->Kp = p; // 设置比例系数 P
     pid->Ki = i; // 设置积分系数 I
@@ -56,19 +181,19 @@ void PID_Set_Parm(pid_t *pid, float p, float i, float d)
 }
 
 // 设置PID的目标值
-void PID_Set_Target(pid_t *pid, float temp_val)
+void PID_Set_Target(motor_pid_t *pid, float temp_val)
 {
     pid->target_val = temp_val; // 设置当前的目标值
 }
 
 // 获取PID目标值
-float PID_Get_Target(pid_t *pid)
+float PID_Get_Target(motor_pid_t *pid)
 {
     return pid->target_val; // 设置当前的目标值
 }
 
 // 增量式PID计算公式
-float PID_Incre_Calc(pid_t *pid, float actual_val)
+float PID_Incre_Calc(motor_pid_t *pid, float actual_val)
 {
     /*计算目标值与实际值的误差*/
     pid->err = pid->target_val - actual_val;
@@ -99,7 +224,7 @@ float PID_Incre_Calc(pid_t *pid, float actual_val)
 }
 
 // 位置式PID计算方式
-float PID_Location_Calc(pid_t *pid, float actual_val)
+float PID_Location_Calc(motor_pid_t *pid, float actual_val)
 {
 	/*计算目标值与实际值的误差*/
     pid->err = pid->target_val - actual_val;
@@ -150,6 +275,12 @@ void PID_Calc_Motor(motor_data_t* motor)
     for (i = 0; i < MAX_MOTOR; i++)
     {
         motor->speed_pwm[i] = PID_Incre_Calc(&pid_motor[i], motor->speed_mm_s[i]);
+        if (Motion_Get_Car_Type() == CAR_ACKERMAN && i <= MOTOR_ID_M2)
+        {
+            motor->speed_pwm[i] = PID_Ackerman_Low_Speed_Guard(i, pid_motor[i].target_val,
+                                                              motor->speed_mm_s[i],
+                                                              motor->speed_pwm[i]);
+        }
     }
 }
 
@@ -193,20 +324,12 @@ void PID_Clear_Motor(uint8_t motor_id)
     {
         for (int i = 0; i < MAX_MOTOR; i++)
         {
-            pid_motor[i].pwm_output = 0.0;
-            pid_motor[i].err = 0.0;
-            pid_motor[i].err_last = 0.0;
-            pid_motor[i].err_next = 0.0;
-            pid_motor[i].integral = 0.0;
+            PID_Reset_Motor_State(i);
         }
     }
     else
     {
-        pid_motor[motor_id].pwm_output = 0.0;
-        pid_motor[motor_id].err = 0.0;
-        pid_motor[motor_id].err_last = 0.0;
-        pid_motor[motor_id].err_next = 0.0;
-        pid_motor[motor_id].integral = 0.0;
+        PID_Reset_Motor_State(motor_id);
     }
 }
 
@@ -229,7 +352,7 @@ void PID_Set_Motor_Target(uint8_t motor_id, float target)
 }
 
 // 返回PID结构体数组
-pid_t* Pid_Get_Motor(void)
+motor_pid_t* Pid_Get_Motor(void)
 {
     return pid_motor;
 }

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * FreeRTOS Kernel V10.4.3 LTS Patch 1
  * Copyright (C) 2020 Amazon.com, Inc. or its affiliates.  All Rights Reserved.
  *
@@ -31,6 +31,10 @@
 /* Scheduler includes. */
 #include "FreeRTOS.h"
 #include "task.h"
+
+#ifndef __weak
+    #define __weak    __attribute__( ( weak ) )
+#endif
 
 #ifndef configKERNEL_INTERRUPT_PRIORITY
     #define configKERNEL_INTERRUPT_PRIORITY    255
@@ -210,47 +214,40 @@ static void prvTaskExitError( void )
 }
 /*-----------------------------------------------------------*/
 
-__asm void vPortSVCHandler( void )
+__attribute__( ( naked ) ) void vPortSVCHandler( void )
 {
-/* *INDENT-OFF* */
-    PRESERVE8
-
-    ldr r3, = pxCurrentTCB   /* Restore the context. */
-    ldr r1, [ r3 ] /* Use pxCurrentTCBConst to get the pxCurrentTCB address. */
-    ldr r0, [ r1 ]           /* The first item in pxCurrentTCB is the task top of stack. */
-    ldmia r0 !, { r4 - r11 } /* Pop the registers that are not automatically saved on exception entry and the critical nesting count. */
-    msr psp, r0 /* Restore the task stack pointer. */
-    isb
-    mov r0, # 0
-    msr basepri, r0
-    orr r14, # 0xd
-    bx r14
-/* *INDENT-ON* */
+    __asm volatile
+    (
+        "ldr r3, =pxCurrentTCB\n"
+        "ldr r1, [r3]\n"
+        "ldr r0, [r1]\n"
+        "ldmia r0!, {r4-r11}\n"
+        "msr psp, r0\n"
+        "isb\n"
+        "mov r0, #0\n"
+        "msr basepri, r0\n"
+        "orr r14, r14, #0xd\n"
+        "bx r14\n"
+    );
 }
 /*-----------------------------------------------------------*/
 
-__asm void prvStartFirstTask( void )
+__attribute__( ( naked ) ) static void prvStartFirstTask( void )
 {
-/* *INDENT-OFF* */
-    PRESERVE8
-
-    /* Use the NVIC offset register to locate the stack. */
-    ldr r0, =0xE000ED08
-    ldr r0, [ r0 ]
-    ldr r0, [ r0 ]
-
-    /* Set the msp back to the start of the stack. */
-    msr msp, r0
-    /* Globally enable interrupts. */
-    cpsie i
-    cpsie f
-    dsb
-    isb
-    /* Call SVC to start the first task. */
-    svc 0
-    nop
-    nop
-/* *INDENT-ON* */
+    __asm volatile
+    (
+        "ldr r0, =0xE000ED08\n"
+        "ldr r0, [r0]\n"
+        "ldr r0, [r0]\n"
+        "msr msp, r0\n"
+        "cpsie i\n"
+        "cpsie f\n"
+        "dsb\n"
+        "isb\n"
+        "svc 0\n"
+        "nop\n"
+        "nop\n"
+    );
 }
 /*-----------------------------------------------------------*/
 
@@ -383,42 +380,34 @@ void vPortExitCritical( void )
 }
 /*-----------------------------------------------------------*/
 
-__asm void xPortPendSVHandler( void )
+__attribute__( ( naked ) ) void xPortPendSVHandler( void )
 {
-    extern uxCriticalNesting;
-    extern pxCurrentTCB;
-    extern vTaskSwitchContext;
-
-/* *INDENT-OFF* */
-    PRESERVE8
-
-    mrs r0, psp
-    isb
-
-    ldr r3, =pxCurrentTCB /* Get the location of the current TCB. */
-    ldr r2, [ r3 ]
-
-    stmdb r0 !, { r4 - r11 } /* Save the remaining registers. */
-    str r0, [ r2 ] /* Save the new top of stack into the first member of the TCB. */
-
-    stmdb sp !, { r3, r14 }
-    mov r0, #configMAX_SYSCALL_INTERRUPT_PRIORITY
-    msr basepri, r0
-    dsb
-    isb
-    bl vTaskSwitchContext
-    mov r0, #0
-    msr basepri, r0
-    ldmia sp !, { r3, r14 }
-
-    ldr r1, [ r3 ]
-    ldr r0, [ r1 ] /* The first item in pxCurrentTCB is the task top of stack. */
-    ldmia r0 !, { r4 - r11 } /* Pop the registers and the critical nesting count. */
-    msr psp, r0
-    isb
-    bx r14
-    nop
-/* *INDENT-ON* */
+    __asm volatile
+    (
+        "mrs r0, psp\n"
+        "isb\n"
+        "ldr r3, =pxCurrentTCB\n"
+        "ldr r2, [r3]\n"
+        "stmdb r0!, {r4-r11}\n"
+        "str r0, [r2]\n"
+        "stmdb sp!, {r3, r14}\n"
+        "mov r0, %0\n"
+        "msr basepri, r0\n"
+        "dsb\n"
+        "isb\n"
+        "bl vTaskSwitchContext\n"
+        "mov r0, #0\n"
+        "msr basepri, r0\n"
+        "ldmia sp!, {r3, r14}\n"
+        "ldr r1, [r3]\n"
+        "ldr r0, [r1]\n"
+        "ldmia r0!, {r4-r11}\n"
+        "msr psp, r0\n"
+        "isb\n"
+        "bx r14\n"
+        "nop\n"
+        :: "i" ( configMAX_SYSCALL_INTERRUPT_PRIORITY ) : "memory"
+    );
 }
 /*-----------------------------------------------------------*/
 
@@ -644,14 +633,11 @@ void xPortSysTickHandler( void )
 #endif /* configOVERRIDE_DEFAULT_TICK_CONFIGURATION */
 /*-----------------------------------------------------------*/
 
-__asm uint32_t vPortGetIPSR( void )
+uint32_t vPortGetIPSR( void )
 {
-/* *INDENT-OFF* */
-    PRESERVE8
-
-    mrs r0, ipsr
-    bx r14
-/* *INDENT-ON* */
+    uint32_t ulReturn;
+    __asm volatile ( "mrs %0, ipsr" : "=r" ( ulReturn ) :: "memory" );
+    return ulReturn;
 }
 /*-----------------------------------------------------------*/
 

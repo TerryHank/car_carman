@@ -51,12 +51,6 @@ void OLED_Show_CarType(uint8_t car_type, uint8_t v_major, uint8_t v_minor, uint8
 	char text[20];
     switch (car_type)
     {
-    case CAR_MECANUM:
-        OLED_Draw_Line("ROSMASTER_X3", 1, true, false);
-        break;
-    case CAR_MECANUM_MAX:
-        OLED_Draw_Line("ROSMASTER_X3-Plus", 1, true, false);
-        break;
     case CAR_FOURWHEEL:
         OLED_Draw_Line("ROSMASTER_X1", 1, true, false);
         break;

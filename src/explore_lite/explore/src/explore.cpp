@@ -37,8 +37,11 @@
  *********************************************************************/
 
 #include <explore/explore.h>
+#include "nav2_costmap_2d/cost_values.hpp"
 
+#include <queue>
 #include <thread>
+#include <vector>
 
 inline static bool same_point(const geometry_msgs::msg::Point& one,
                               const geometry_msgs::msg::Point& two)
@@ -47,6 +50,102 @@ inline static bool same_point(const geometry_msgs::msg::Point& one,
   double dy = one.y - two.y;
   double dist = sqrt(dx * dx + dy * dy);
   return dist < 0.01;
+}
+
+inline static std::vector<unsigned int> nhood8_local(
+    unsigned int idx, const nav2_costmap_2d::Costmap2D& costmap)
+{
+  std::vector<unsigned int> out;
+  const unsigned int size_x = costmap.getSizeInCellsX();
+  const unsigned int size_y = costmap.getSizeInCellsY();
+  if (idx > size_x * size_y - 1) {
+    return out;
+  }
+
+  if (idx % size_x > 0) {
+    out.push_back(idx - 1);
+  }
+  if (idx % size_x < size_x - 1) {
+    out.push_back(idx + 1);
+  }
+  if (idx >= size_x) {
+    out.push_back(idx - size_x);
+  }
+  if (idx < size_x * (size_y - 1)) {
+    out.push_back(idx + size_x);
+  }
+  if (idx % size_x > 0 && idx >= size_x) {
+    out.push_back(idx - 1 - size_x);
+  }
+  if (idx % size_x > 0 && idx < size_x * (size_y - 1)) {
+    out.push_back(idx - 1 + size_x);
+  }
+  if (idx % size_x < size_x - 1 && idx >= size_x) {
+    out.push_back(idx + 1 - size_x);
+  }
+  if (idx % size_x < size_x - 1 && idx < size_x * (size_y - 1)) {
+    out.push_back(idx + 1 + size_x);
+  }
+  return out;
+}
+
+inline static bool nearest_cell_value(
+    unsigned int& result, unsigned int start, unsigned char value,
+    const nav2_costmap_2d::Costmap2D& costmap)
+{
+  const unsigned char* map = costmap.getCharMap();
+  const unsigned int size_x = costmap.getSizeInCellsX();
+  const unsigned int size_y = costmap.getSizeInCellsY();
+  if (start >= size_x * size_y) {
+    return false;
+  }
+
+  std::queue<unsigned int> bfs;
+  std::vector<bool> visited(size_x * size_y, false);
+  bfs.push(start);
+  visited[start] = true;
+
+  while (!bfs.empty()) {
+    unsigned int idx = bfs.front();
+    bfs.pop();
+    if (map[idx] == value) {
+      result = idx;
+      return true;
+    }
+    for (unsigned int nbr : nhood8_local(idx, costmap)) {
+      if (!visited[nbr]) {
+        bfs.push(nbr);
+        visited[nbr] = true;
+      }
+    }
+  }
+  return false;
+}
+
+inline static geometry_msgs::msg::Point nearest_free_target(
+    nav2_costmap_2d::Costmap2D* costmap,
+    const frontier_exploration::Frontier& frontier)
+{
+  geometry_msgs::msg::Point target = frontier.middle;
+  unsigned int mx, my;
+  if (!costmap->worldToMap(frontier.middle.x, frontier.middle.y, mx, my)) {
+    return target;
+  }
+
+  unsigned int free_cell;
+  const unsigned int start = costmap->getIndex(mx, my);
+  if (!nearest_cell_value(
+          free_cell, start, nav2_costmap_2d::FREE_SPACE, *costmap)) {
+    return target;
+  }
+
+  double wx, wy;
+  costmap->indexToCells(free_cell, mx, my);
+  costmap->mapToWorld(mx, my, wx, wy);
+  target.x = wx;
+  target.y = wy;
+  target.z = 0.0;
+  return target;
 }
 
 namespace explore
@@ -69,6 +168,7 @@ Explore::Explore()
   this->declare_parameter<float>("orientation_scale", 0.0);
   this->declare_parameter<float>("gain_scale", 1.0);
   this->declare_parameter<float>("min_frontier_size", 0.5);
+  this->declare_parameter<float>("min_goal_distance", 0.20);
   this->declare_parameter<bool>("return_to_init", false);
 
   this->get_parameter("planner_frequency", planner_frequency_);
@@ -78,6 +178,7 @@ Explore::Explore()
   this->get_parameter("orientation_scale", orientation_scale_);
   this->get_parameter("gain_scale", gain_scale_);
   this->get_parameter("min_frontier_size", min_frontier_size);
+  this->get_parameter("min_goal_distance", min_goal_distance_);
   this->get_parameter("return_to_init", return_to_init_);
   this->get_parameter("robot_base_frame", robot_base_frame_);
 
@@ -136,7 +237,7 @@ Explore::Explore()
   auto status_msg = explore_lite_msgs::msg::ExploreStatus();
   status_msg.status = explore_lite_msgs::msg::ExploreStatus::EXPLORATION_STARTED;
   status_pub_->publish(status_msg);
-  makePlan();
+  RCLCPP_INFO(logger_, "Waiting for first planning timer tick so the costmap can settle.");
 }
 
 Explore::~Explore()
@@ -252,12 +353,23 @@ void Explore::makePlan()
   }
 
   // find non blacklisted frontier
+  nav2_costmap_2d::Costmap2D* costmap2d = costmap_client_.getCostmap();
+  const double min_goal_distance = min_goal_distance_;
   auto frontier =
       std::find_if_not(frontiers.begin(), frontiers.end(),
-                       [this](const frontier_exploration::Frontier& f) {
-                         return goalOnBlacklist(f.centroid);
+                       [this, costmap2d, &pose](const frontier_exploration::Frontier& f) {
+                         auto target = nearest_free_target(costmap2d, f);
+                         const double dx = target.x - pose.position.x;
+                         const double dy = target.y - pose.position.y;
+                         const double distance = std::sqrt(dx * dx + dy * dy);
+                         return distance < min_goal_distance || goalOnBlacklist(target);
                        });
   if (frontier == frontiers.end()) {
+    if (!frontier_blacklist_.empty()) {
+      RCLCPP_WARN(logger_, "All available frontiers are currently blacklisted; clearing blacklist and retrying.");
+      frontier_blacklist_.clear();
+      return;
+    }
     RCLCPP_WARN(logger_, "All frontiers traversed/tried out, stopping.");
     auto status_msg = explore_lite_msgs::msg::ExploreStatus();
     status_msg.status = explore_lite_msgs::msg::ExploreStatus::EXPLORATION_COMPLETE;
@@ -265,7 +377,7 @@ void Explore::makePlan()
     stop(true);
     return;
   }
-  geometry_msgs::msg::Point target_position = frontier->centroid;
+  geometry_msgs::msg::Point target_position = nearest_free_target(costmap2d, *frontier);
 
   // time out if we are not making any progress
   bool same_goal = same_point(prev_goal_, target_position);
@@ -304,7 +416,8 @@ void Explore::makePlan()
   goal.pose.pose.position = target_position;
   goal.pose.pose.orientation.w = 1.;
   goal.pose.header.frame_id = costmap_client_.getGlobalFrameID();
-  goal.pose.header.stamp = this->now();
+  goal.pose.header.stamp.sec = 0;
+  goal.pose.header.stamp.nanosec = 0;
 
   goal_active_ = true;
   auto send_goal_options = rclcpp_action::Client<
@@ -341,7 +454,8 @@ void Explore::returnToInitialPose()
   goal.pose.pose.position = initial_pose_.position;
   goal.pose.pose.orientation = initial_pose_.orientation;
   goal.pose.header.frame_id = costmap_client_.getGlobalFrameID();
-  goal.pose.header.stamp = this->now();
+  goal.pose.header.stamp.sec = 0;
+  goal.pose.header.stamp.nanosec = 0;
 
   auto send_goal_options =
       rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SendGoalOptions();

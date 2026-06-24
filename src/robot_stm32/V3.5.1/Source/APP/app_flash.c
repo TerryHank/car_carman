@@ -341,7 +341,7 @@ void Flash_Reset_All_Value(void)
     Flash_Set_PID(MAX_MOTOR, PID_DEF_KP, PID_DEF_KI, PID_DEF_KD);
     Flash_Set_Yaw_PID(PID_YAW_DEF_KP, PID_YAW_DEF_KI, PID_YAW_DEF_KD);
     Flash_Reset_ARM_Median_Value();
-    Flash_Set_CarType(CAR_MECANUM);
+    Flash_Set_CarType(CAR_ACKERMAN);
     Flash_Set_AKM_Angle(AKM_ANGLE_INIT);
 
 

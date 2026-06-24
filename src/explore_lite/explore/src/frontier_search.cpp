@@ -9,8 +9,14 @@
 namespace frontier_exploration
 {
 using nav2_costmap_2d::FREE_SPACE;
+using nav2_costmap_2d::INSCRIBED_INFLATED_OBSTACLE;
 using nav2_costmap_2d::LETHAL_OBSTACLE;
 using nav2_costmap_2d::NO_INFORMATION;
+
+inline bool isTraversable(unsigned char cost)
+{
+  return cost < LETHAL_OBSTACLE;
+}
 
 FrontierSearch::FrontierSearch(nav2_costmap_2d::Costmap2D* costmap,
                                double potential_scale, double gain_scale,
@@ -68,7 +74,7 @@ FrontierSearch::searchFrom(geometry_msgs::msg::Point position)
     for (unsigned nbr : nhood4(idx, *costmap_)) {
       // add to queue all free, unvisited cells, use descending search in case
       // initialized on non-free cell
-      if (map_[nbr] <= map_[idx] && !visited_flag[nbr]) {
+      if (isTraversable(map_[nbr]) && !visited_flag[nbr]) {
         visited_flag[nbr] = true;
         bfs.push(nbr);
         // check if cell is new frontier cell (unvisited, NO_INFORMATION, free
@@ -181,7 +187,7 @@ bool FrontierSearch::isNewFrontierCell(unsigned int idx,
   // frontier cells should have at least one cell in 4-connected neighbourhood
   // that is free
   for (unsigned int nbr : nhood4(idx, *costmap_)) {
-    if (map_[nbr] == FREE_SPACE) {
+    if (isTraversable(map_[nbr])) {
       return true;
     }
   }

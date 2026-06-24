@@ -22,7 +22,6 @@ from rclpy.clock import Clock
 car_type_dic={
     'R2':5,
     'X1':4,
-    'X3':1,
     'NONE':-1
 }
 class yahboomcar_driver(Node):

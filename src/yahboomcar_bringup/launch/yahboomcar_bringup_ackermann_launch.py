@@ -22,9 +22,9 @@ import os
 print("---------------------robot_type = ackermann (DIY)---------------------")
 
 def generate_launch_description():
-    urdf_tutorial_path = get_package_share_path('yahboomcar_description')
-    default_model_path = urdf_tutorial_path / 'urdf/yahboomcar_X3.urdf'
-    default_rviz_config_path = urdf_tutorial_path / 'rviz/yahboomcar.rviz'
+    urdf_tutorial_path = get_package_share_path('lunshi_chassis_description')
+    default_model_path = urdf_tutorial_path / 'urdf/lunshi_ackermann.urdf.xacro'
+    default_rviz_config_path = urdf_tutorial_path / 'rviz/lunshi_ackermann.rviz'
 
     gui_arg = DeclareLaunchArgument(name='gui', default_value='false', choices=['true', 'false'],
                                     description='Flag to enable joint_state_publisher_gui')
@@ -34,6 +34,20 @@ def generate_launch_description():
                                      description='Absolute path to rviz config file')
     pub_odom_tf_arg = DeclareLaunchArgument('pub_odom_tf', default_value='false',
                                             description='Whether to publish the tf from the original odom to the base_footprint')
+    enable_joy_arg = DeclareLaunchArgument('enable_joy', default_value='true', choices=['true', 'false'],
+                                           description='Start joystick teleop node')
+    driver_xlinear_limit_arg = DeclareLaunchArgument('driver_xlinear_limit', default_value='1.0',
+                                                     description='Clamp driver linear.x commands in m/s')
+    driver_min_xlinear_speed_arg = DeclareLaunchArgument('driver_min_xlinear_speed', default_value='0.0',
+                                                        description='Minimum non-zero driver linear.x command in m/s')
+    driver_angular_limit_arg = DeclareLaunchArgument('driver_angular_limit', default_value='1.0',
+                                                    description='Clamp driver angular.z commands before steering conversion')
+    driver_cmd_vel_topic_arg = DeclareLaunchArgument('driver_cmd_vel_topic', default_value='cmd_vel',
+                                                     description='Topic consumed by the Ackermann driver for velocity commands')
+    driver_wheelbase_arg = DeclareLaunchArgument('driver_wheelbase', default_value='0.362295943',
+                                                 description='Ackermann wheelbase used to convert yaw rate to steering angle')
+    driver_max_steering_angle_arg = DeclareLaunchArgument('driver_max_steering_angle', default_value='45.0',
+                                                          description='Maximum steering angle in degrees')
 
     robot_description = ParameterValue(Command(['xacro ', LaunchConfiguration('model')]),
                                        value_type=str)
@@ -74,12 +88,25 @@ def generate_launch_description():
     driver_node = Node(
         package='yahboomcar_bringup',
         executable='Ackman_driver_R2',
+        parameters=[{
+            'linear_direction': -1.0,
+            'xlinear_limit': ParameterValue(LaunchConfiguration('driver_xlinear_limit'), value_type=float),
+            'min_xlinear_speed': ParameterValue(LaunchConfiguration('driver_min_xlinear_speed'), value_type=float),
+            'angular_limit': ParameterValue(LaunchConfiguration('driver_angular_limit'), value_type=float),
+            'wheelbase': ParameterValue(LaunchConfiguration('driver_wheelbase'), value_type=float),
+            'max_steering_angle': ParameterValue(LaunchConfiguration('driver_max_steering_angle'), value_type=float),
+        }],
+        remappings=[('cmd_vel', LaunchConfiguration('driver_cmd_vel_topic'))],
     )
 
     base_node = Node(
         package='yahboomcar_base_node',
-        executable='base_node_X3',
-        parameters=[{'pub_odom_tf': LaunchConfiguration('pub_odom_tf')}]
+        executable='base_node_R2',
+        parameters=[{
+            'pub_odom_tf': LaunchConfiguration('pub_odom_tf'),
+            'steering_offset': 0.0,
+            'wheelbase': 0.362295943,
+        }]
     )
 
     imu_filter_node = Node(
@@ -88,16 +115,21 @@ def generate_launch_description():
         parameters=[imu_filter_config]
     )
 
-    # EKF: apt binary + local custom params
-    ekf_node = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource([os.path.join(
-            get_package_share_directory('yahboomcar_bringup'), 'launch'),
-            '/ekf_x1_x3_launch.py'])
+    ekf_node = Node(
+        package='robot_localization',
+        executable='ekf_node',
+        name='ekf_filter_node',
+        parameters=[os.path.join(
+            get_package_share_directory('yahboomcar_bringup'),
+            'param',
+            'ekf_diy_ackermann.yaml')],
+        remappings=[('/odometry/filtered', '/odom')]
     )
 
     yahboom_joy_node = Node(
         package='yahboomcar_ctrl',
-        executable='yahboom_joy_X3',
+        executable='yahboom_joy_R2',
+        condition=IfCondition(LaunchConfiguration('enable_joy')),
     )
 
     # RPLidar S3 UDP (Ethernet)
@@ -112,6 +144,13 @@ def generate_launch_description():
         model_arg,
         rviz_arg,
         pub_odom_tf_arg,
+        enable_joy_arg,
+        driver_xlinear_limit_arg,
+        driver_min_xlinear_speed_arg,
+        driver_angular_limit_arg,
+        driver_cmd_vel_topic_arg,
+        driver_wheelbase_arg,
+        driver_max_steering_angle_arg,
         joint_state_publisher_node,
         joint_state_publisher_gui_node,
         robot_state_publisher_node,

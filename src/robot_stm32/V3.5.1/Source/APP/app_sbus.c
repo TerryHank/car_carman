@@ -1,17 +1,12 @@
 #include "app_sbus.h"
 #include "app.h"
 #include "app_motion.h"
-#include "app_mecanum.h"
 #include "app_ackerman.h"
 #include "app_fourwheel.h"
 #include "app_math.h"
 
 #include "string.h"
-#include "stdio.h"
 #include "bsp_usart.h"
-#include "bsp_encoder.h"
-#include "bsp_motor.h"
-#include "app_pid.h"
 
 
 #define SBUS_RECV_MAX    25
@@ -38,6 +33,32 @@ int16_t g_sbus_speed_Y = 0;
 int16_t g_sbus_speed_Z = 0;
 
 
+#define SBUS_SPEED_CH_INDEX       4     // CH5: speed gear switch
+#define SBUS_SPEED_LOW_LIMIT      600   // CH5 ~= 192 -> low gear
+#define SBUS_SPEED_HIGH_LIMIT     1400  // CH5 ~= 1792 -> high gear
+#define SBUS_AKM_LOW_SPEED_MM_S   300   // 0.3 m/s for manual SLAM
+#define SBUS_AKM_MID_SPEED_MM_S   1000  // 1.0 m/s
+#define SBUS_AKM_HIGH_SPEED_MM_S  2000  // 2.0 m/s
+#define SBUS_STICK_MAX_DELTA      800   // SBUS endpoint delta from middle value
+
+static int16_t SBUS_Get_Akm_Speed_Limit(void)
+{
+    int16_t speed_ch = g_sbus_channels[SBUS_SPEED_CH_INDEX];
+    if (speed_ch < SBUS_SPEED_LOW_LIMIT) return SBUS_AKM_LOW_SPEED_MM_S;
+    if (speed_ch < SBUS_SPEED_HIGH_LIMIT) return SBUS_AKM_MID_SPEED_MM_S;
+    return SBUS_AKM_HIGH_SPEED_MM_S;
+}
+
+static int16_t SBUS_Scale_Akm_Throttle(int16_t value_x)
+{
+    int16_t speed_limit = SBUS_Get_Akm_Speed_Limit();
+    int32_t speed = ((int32_t)value_x * speed_limit) / SBUS_STICK_MAX_DELTA;
+    if (speed > speed_limit) speed = speed_limit;
+    if (speed < -speed_limit) speed = -speed_limit;
+    return (int16_t)speed;
+}
+
+
 // 解析SBUS的数据，转化成数值。
 void SBUS_Parse_Data(void)
 {
@@ -49,6 +70,7 @@ void SBUS_Parse_Data(void)
     g_sbus_channels[5]  = ((sbus_data[7] >> 7 | sbus_data[8] << 1 | sbus_data[9] << 9) & 0x07FF);
     g_sbus_channels[6]  = ((sbus_data[9] >> 2 | sbus_data[10] << 6) & 0x07FF);
     g_sbus_channels[7]  = ((sbus_data[10] >> 5 | sbus_data[11] << 3) & 0x07FF);
+    #ifdef ALL_CHANNELS
     g_sbus_channels[8]  = ((sbus_data[12] | sbus_data[13] << 8) & 0x07FF);
     g_sbus_channels[9]  = ((sbus_data[13] >> 3 | sbus_data[14] << 5) & 0x07FF);
     g_sbus_channels[10] = ((sbus_data[14] >> 6 | sbus_data[15] << 2 | sbus_data[16] << 10) & 0x07FF);
@@ -57,19 +79,40 @@ void SBUS_Parse_Data(void)
     g_sbus_channels[13] = ((sbus_data[18] >> 7 | sbus_data[19] << 1 | sbus_data[20] << 9) & 0x07FF);
     g_sbus_channels[14] = ((sbus_data[20] >> 2 | sbus_data[21] << 6) & 0x07FF);
     g_sbus_channels[15] = ((sbus_data[21] >> 5 | sbus_data[22] << 3) & 0x07FF);
-    g_sbus_channels[16] = ((sbus_data[23]) & 0x80) >> 7; // CH17
-    g_sbus_channels[17] = ((sbus_data[23]) & 0x40) >> 6; // CH18
-    failsafe_status = (sbus_data[23] >> 2) & 0x03;
+    #endif
+
+    // Failsafe
+    failsafe_status = SBUS_SIGNAL_OK;
+    if (sbus_data[23] & (1 << 2))
+    {
+        failsafe_status = SBUS_SIGNAL_LOST;
+        g_sbus_channels[0]  = SBUS_MIDDLE_VALUE;
+        g_sbus_channels[1]  = SBUS_MIDDLE_VALUE;
+        g_sbus_channels[2]  = SBUS_MIDDLE_VALUE;
+        g_sbus_channels[3]  = SBUS_MIDDLE_VALUE;
+        DEBUG("SBUS_SIGNAL_LOST");
+    }
+    else if (sbus_data[23] & (1 << 3))
+    {
+        failsafe_status = SBUS_SIGNAL_FAILSAFE;
+        g_sbus_channels[0]  = SBUS_MIDDLE_VALUE;
+        g_sbus_channels[1]  = SBUS_MIDDLE_VALUE;
+        g_sbus_channels[2]  = SBUS_MIDDLE_VALUE;
+        g_sbus_channels[3]  = SBUS_MIDDLE_VALUE;
+        DEBUG("SBUS_SIGNAL_FAILSAFE");
+    }
 }
 
-
-// SBUS接收中断保护，收一帧完整数据后置位接收标志
+// 接收SBUS的数据
 void SBUS_Reveive(uint8_t data)
 {
-    if (data == SBUS_START)
+    if (sbus_start == 0 && data == SBUS_START)
     {
         sbus_start = 1;
+        sbus_new_cmd = 0;
         sbus_buf_index = 0;
+        inBuffer[sbus_buf_index] = data;
+        inBuffer[SBUS_RECV_MAX - 1] = 0xff;
     }
     else if (sbus_start)
     {
@@ -84,9 +127,16 @@ void SBUS_Reveive(uint8_t data)
         {
             memcpy(sbus_data, inBuffer, SBUS_RECV_MAX);
             sbus_new_cmd = 1;
+            // DEBUG("XX-%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X,%02X-XX\r\n",
+            //     sbus_data[0],  sbus_data[1],  sbus_data[2],  sbus_data[3],  sbus_data[4],
+            //     sbus_data[5],  sbus_data[6],  sbus_data[7],  sbus_data[8],  sbus_data[9],
+            //     sbus_data[10], sbus_data[11], sbus_data[12], sbus_data[13], sbus_data[14],
+            //     sbus_data[15], sbus_data[16], sbus_data[17], sbus_data[18], sbus_data[19],
+            //     sbus_data[20], sbus_data[21], sbus_data[22], sbus_data[23], sbus_data[24]);
         }
     }
 }
+
 
 
 // SBUS接收处理数据句柄
@@ -99,12 +149,23 @@ void SBUS_Handle(void)
     {
         sbus_new_cmd = 0;
         SBUS_Parse_Data();
+        #if ENABLE_DEBUG_SBUS
+        #ifdef ALL_CHANNELS
+        printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n",
+               g_sbus_channels[0], g_sbus_channels[1], g_sbus_channels[2], g_sbus_channels[3], g_sbus_channels[4],
+               g_sbus_channels[5], g_sbus_channels[6], g_sbus_channels[7], g_sbus_channels[8], g_sbus_channels[9],
+               g_sbus_channels[10], g_sbus_channels[11], g_sbus_channels[12], g_sbus_channels[13], g_sbus_channels[14], g_sbus_channels[15]);
+        #else
+        printf("%d,%d,%d,%d,%d,%d,%d,%d\r\n",
+               g_sbus_channels[0], g_sbus_channels[1], g_sbus_channels[2], g_sbus_channels[3], g_sbus_channels[4],
+               g_sbus_channels[5], g_sbus_channels[6], g_sbus_channels[7]);
+        #endif
+        #else
         
         // 控制小车运动
         int16_t value_x = -(g_sbus_channels[2] - SBUS_MIDDLE_VALUE);
         int16_t value_y = (g_sbus_channels[3] - SBUS_MIDDLE_VALUE);
         int16_t value_z = (g_sbus_channels[0] - SBUS_MIDDLE_VALUE);
-        
         if (value_x > -60 && value_x < 60) value_x = 0;
         if (value_y > -60 && value_y < 60) value_y = 0;
         if (value_z > -60 && value_z < 60) value_z = 0;
@@ -123,30 +184,16 @@ void SBUS_Handle(void)
             }
             if (stop_flag == stop_count)
             {
+                // 刹车超时切换到自由停止。
                 stop_flag = stop_count + 1;
                 Motion_Stop(STOP_FREE);
+                DEBUG("SBUS STOP TIMEOUT\n");
             }
         }
         else
         {
             switch (Motion_Get_Car_Type())
             {
-            case CAR_MECANUM:
-            {
-                g_sbus_speed_X = value_x * 1.2;
-                g_sbus_speed_Y = value_y * 1.2;
-                g_sbus_speed_Z = value_z * 5;
-                Mecanum_Ctrl(g_sbus_speed_X, g_sbus_speed_Y, g_sbus_speed_Z, 0);
-                break;
-            }
-            case CAR_MECANUM_MAX:
-            {
-                g_sbus_speed_X = value_x * 1.2;
-                g_sbus_speed_Y = value_y * 1.2;
-                g_sbus_speed_Z = value_z * 5;
-                Mecanum_Ctrl(g_sbus_speed_X, g_sbus_speed_Y, g_sbus_speed_Z, 0);
-                break;
-            }
             case CAR_FOURWHEEL:
             {
                 g_sbus_speed_X = value_x * 1.2;
@@ -157,18 +204,11 @@ void SBUS_Handle(void)
             }
             case CAR_ACKERMAN:
             {
-                g_sbus_speed_X = value_x * 2.3;
+                g_sbus_speed_X = SBUS_Scale_Akm_Throttle(value_x);
                 g_sbus_speed_Y = value_z / 18;
                 g_sbus_speed_Z = 0;
                 Ackerman_Ctrl(g_sbus_speed_X, g_sbus_speed_Y, g_sbus_speed_Z, 0);
-                break;
-            }
-            case CAR_SUNRISE:
-            {
-                g_sbus_speed_X = value_x * 1.2;
-                g_sbus_speed_Y = value_y * 1.2;
-                g_sbus_speed_Z = value_z * 5;
-                Mecanum_Ctrl(g_sbus_speed_X, g_sbus_speed_Y, g_sbus_speed_Z, 0);
+                DEBUG("SBUS Akm Ctrl:%d, %d, %d\n", g_sbus_speed_X, g_sbus_speed_Y, g_sbus_speed_Z);
                 break;
             }
             default:
@@ -176,5 +216,6 @@ void SBUS_Handle(void)
             }
             stop_flag = 0;
         }
+        #endif
     }
 }

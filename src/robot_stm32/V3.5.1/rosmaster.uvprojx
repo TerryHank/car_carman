@@ -459,11 +459,6 @@
               <FilePath>.\Source\APP\app_sbus.c</FilePath>
             </File>
             <File>
-              <FileName>app_mecanum.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\Source\APP\app_mecanum.c</FilePath>
-            </File>
-            <File>
               <FileName>app_rgb.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\Source\APP\app_rgb.c</FilePath>

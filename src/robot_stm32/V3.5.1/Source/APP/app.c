@@ -1,4 +1,4 @@
-#include "bsp_usart.h"
+﻿#include "bsp_usart.h"
 #include "bsp.h"
 #include "app.h"
 #include "stdbool.h"
@@ -13,7 +13,6 @@
 #include "app_pid.h"
 #include "app_bat.h"
 #include "app_sbus.h"
-#include "app_mecanum.h"
 #include "app_rgb.h"
 #include "app_flash.h"
 
@@ -516,7 +515,7 @@ void App_Start_FreeRTOS(void)
 {
 	xTaskCreate(vTask_Speed, "Task Speed", 512, NULL, 10, NULL);
 	printf("start vTask_Speed\n");
-	xTaskCreate(vTask_Control, "Task Control", 128, NULL, 9, NULL);
+	xTaskCreate(vTask_Control, "Task Control", 512, NULL, 9, NULL);
 	printf("start vTask_Control\n");
 	xTaskCreate(vTask_Key, "Task KEY", 128, NULL, 8, NULL);
 	printf("start vTask_Key\n");

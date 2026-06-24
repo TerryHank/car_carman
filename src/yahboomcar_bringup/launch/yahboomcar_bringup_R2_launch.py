@@ -16,9 +16,9 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 
 print("---------------------robot_type = r2---------------------")
 def generate_launch_description():
-    urdf_tutorial_path = get_package_share_path('yahboomcar_description')
-    default_model_path = urdf_tutorial_path / 'urdf/yahboomcar_R2.urdf.xacro'
-    default_rviz_config_path = urdf_tutorial_path / 'rviz/yahboomcar.rviz'
+    urdf_tutorial_path = get_package_share_path('lunshi_chassis_description')
+    default_model_path = urdf_tutorial_path / 'urdf/lunshi_ackermann.urdf.xacro'
+    default_rviz_config_path = urdf_tutorial_path / 'rviz/lunshi_ackermann.rviz'
 
     gui_arg = DeclareLaunchArgument(name='gui', default_value='false', choices=['true', 'false'],
                                     description='Flag to enable joint_state_publisher_gui')
@@ -68,13 +68,18 @@ def generate_launch_description():
     driver_node = Node(
         package='yahboomcar_bringup',
         executable='Ackman_driver_R2',
+        parameters=[{'linear_direction': -1.0, 'wheelbase': 0.362295943}],
     )
 
     base_node = Node(
         package='yahboomcar_base_node',
         executable='base_node_R2',
         # 当使用ekf融合时，该tf有ekf发布
-        parameters=[{'pub_odom_tf': LaunchConfiguration('pub_odom_tf')}]
+        parameters=[{
+            'pub_odom_tf': LaunchConfiguration('pub_odom_tf'),
+            'steering_offset': 0.0,
+            'wheelbase': 0.362295943,
+        }]
     )
 
     imu_filter_node = Node(
@@ -83,10 +88,15 @@ def generate_launch_description():
         parameters=[imu_filter_config]
     )
 
-    ekf_node = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource([os.path.join(
-            get_package_share_directory('robot_localization'), 'launch'),
-            '/ekf_x1_x3_launch.py'])
+    ekf_node = Node(
+        package='robot_localization',
+        executable='ekf_node',
+        name='ekf_filter_node',
+        parameters=[os.path.join(
+            get_package_share_directory('yahboomcar_bringup'),
+            'param',
+            'ekf_diy_ackermann.yaml')],
+        remappings=[('/odometry/filtered', '/odom')]
     )
 
     yahboom_joy_node = Node(

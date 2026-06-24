@@ -2,7 +2,6 @@
 #include "app.h"
 #include "app_pid.h"
 #include "app_bat.h"
-#include "app_mecanum.h"
 #include "app_ackerman.h"
 #include "app_fourwheel.h"
 #include "app_flash.h"
@@ -35,12 +34,6 @@ static float Motion_Get_Circle_Pulse(void)
     float temp = 0;
     switch (g_car_type)
     {
-    case CAR_MECANUM:
-        temp = ENCODER_CIRCLE_330;
-        break;
-    case CAR_MECANUM_MAX:
-        temp = ENCODER_CIRCLE_205;
-        break;
     case CAR_FOURWHEEL:
         temp = ENCODER_CIRCLE_330;
         break;
@@ -51,7 +44,7 @@ static float Motion_Get_Circle_Pulse(void)
         temp = ENCODER_CIRCLE_450;
         break;
     default:
-        temp = ENCODER_CIRCLE_330;
+        temp = ENCODER_CIRCLE_550;
         break;
     }
     return temp;
@@ -179,16 +172,6 @@ void Motion_Yaw_Calc(float yaw)
 {
     switch (g_car_type)
     {
-    case CAR_MECANUM:
-    {
-        Mecanum_Yaw_Calc(yaw);
-        break;
-    }
-    case CAR_MECANUM_MAX:
-    {
-        Mecanum_Yaw_Calc(yaw);
-        break;
-    }
     case CAR_FOURWHEEL:
     {
         Fourwheel_Yaw_Calc(yaw);
@@ -199,11 +182,6 @@ void Motion_Yaw_Calc(float yaw)
     //     Ackerman_Yaw_Calc(yaw);
     //     break;
     // }    
-    // case CAR_SUNRISE:
-    // {
-    //     Mecanum_Yaw_Calc(yaw);
-    //     break;
-    // }
     default:
         break;
     }
@@ -228,20 +206,6 @@ void Motion_Get_Speed(car_data_t* car)
     }
     switch (g_car_type)
     {
-    case CAR_MECANUM:
-    {
-        car->Vx = (speed_mm[0] + speed_mm[1] + speed_mm[2] + speed_mm[3]) / 4;
-        car->Vy = -(speed_mm[0] - speed_mm[1] - speed_mm[2] + speed_mm[3]) / 4;
-        car->Vz = -(speed_mm[0] + speed_mm[1] - speed_mm[2] - speed_mm[3]) / 4.0f / robot_APB * 1000;
-        break;
-    }
-    case CAR_MECANUM_MAX:
-    {
-        car->Vx = (speed_mm[0] + speed_mm[1] + speed_mm[2] + speed_mm[3]) / 4;
-        car->Vy = -(speed_mm[0] - speed_mm[1] - speed_mm[2] + speed_mm[3]) / 4;
-        car->Vz = -(speed_mm[0] + speed_mm[1] - speed_mm[2] - speed_mm[3]) / 4.0f / robot_APB * 1000;
-        break;
-    }
     case CAR_FOURWHEEL:
     {
         car->Vx = (speed_mm[0] + speed_mm[1] + speed_mm[2] + speed_mm[3]) / 4;
@@ -251,9 +215,9 @@ void Motion_Get_Speed(car_data_t* car)
     }
     case CAR_ACKERMAN:
     {
-        car->Vx = (speed_mm[1] + speed_mm[3]) / 2;
+        car->Vx = (speed_mm[1] + speed_mm[0]) / 2;
         car->Vy = Ackerman_Get_Steer_Angle();
-        car->Vz = -(speed_mm[1] - speed_mm[3]) * 1000 / robot_APB;
+        car->Vz = -(speed_mm[1] - speed_mm[0]) * 1000 / robot_APB;
         break;
     }    
     case CAR_SUNRISE:
@@ -303,25 +267,17 @@ void Motion_Get_Speed(car_data_t* car)
 // 返回当前小车轮子轴间距和的一半
 float Motion_Get_APB(void)
 {
-    if (g_car_type == CAR_MECANUM) return MECANUM_APB;
-    if (g_car_type == CAR_MECANUM_MAX) return MECANUM_MAX_APB;
-    if (g_car_type == CAR_MECANUM_MINI) return MECANUM_MINI_APB;
     if (g_car_type == CAR_ACKERMAN) return AKM_WIDTH;
     if (g_car_type == CAR_FOURWHEEL) return FOURWHEEL_APB;
-    if (g_car_type == CAR_SUNRISE) return MECANUM_SUNRISE_APB;
-    return MECANUM_APB;
+    return AKM_WIDTH;
 }
 
 // 返回当前小车轮子转一圈的多少毫米
 float Motion_Get_Circle_MM(void)
 {
-    if (g_car_type == CAR_MECANUM) return MECANUM_CIRCLE_MM;
-    if (g_car_type == CAR_MECANUM_MAX) return MECANUM_MAX_CIRCLE_MM;
-    if (g_car_type == CAR_MECANUM_MINI) return MECANUM_MINI_CIRCLE_MM;
     if (g_car_type == CAR_ACKERMAN) return AKM_CIRCLE_MM;
     if (g_car_type == CAR_FOURWHEEL) return FOURWHEEL_CIRCLE_MM;
-    if (g_car_type == CAR_SUNRISE) return MECANUM_CIRCLE_MM;
-    return MECANUM_CIRCLE_MM;
+    return AKM_CIRCLE_MM;
 }
 
 // 设置当前控制的小车类型。
@@ -376,20 +332,6 @@ void Motion_Ctrl(int16_t V_x, int16_t V_y, int16_t V_z, uint8_t adjust)
 {
     switch (g_car_type)
     {
-    case CAR_MECANUM:
-    {
-        Mecanum_Ctrl(V_x, V_y, V_z, adjust);
-        break;
-    }
-    case CAR_MECANUM_MAX:
-    {
-        if (V_x > CAR_X3_PLUS_MAX_SPEED)  V_x = CAR_X3_PLUS_MAX_SPEED;
-        if (V_x < -CAR_X3_PLUS_MAX_SPEED) V_x = -CAR_X3_PLUS_MAX_SPEED;
-        if (V_y > CAR_X3_PLUS_MAX_SPEED)  V_y = CAR_X3_PLUS_MAX_SPEED;
-        if (V_y < -CAR_X3_PLUS_MAX_SPEED) V_y = -CAR_X3_PLUS_MAX_SPEED;
-        Mecanum_Ctrl(V_x, V_y, V_z, adjust);
-        break;
-    }
     case CAR_FOURWHEEL:
     {
         Fourwheel_Ctrl(V_x, V_y, V_z, adjust);
@@ -398,11 +340,6 @@ void Motion_Ctrl(int16_t V_x, int16_t V_y, int16_t V_z, uint8_t adjust)
     case CAR_ACKERMAN:
     {
         Ackerman_Ctrl(V_x, V_y, V_z, adjust);
-        break;
-    }
-    case CAR_SUNRISE:
-    {
-        Mecanum_Ctrl(V_x, V_y, V_z, adjust);
         break;
     }
     default:
@@ -417,17 +354,6 @@ void Motion_Ctrl_State(uint8_t state, uint16_t speed, uint8_t adjust)
     uint16_t input_speed = speed * 10;
     switch (g_car_type)
     {
-    case CAR_MECANUM:
-    {
-        Mecanum_State(state, input_speed, adjust);
-        break;
-    }
-    case CAR_MECANUM_MAX:
-    {
-        if (input_speed > CAR_X3_PLUS_MAX_SPEED) input_speed = CAR_X3_PLUS_MAX_SPEED; 
-        Mecanum_State(state, input_speed, adjust);
-        break;
-    }
     case CAR_FOURWHEEL:
     {
         Fourwheel_State(state, input_speed, adjust);
@@ -436,11 +362,6 @@ void Motion_Ctrl_State(uint8_t state, uint16_t speed, uint8_t adjust)
     case CAR_ACKERMAN:
     {
         Ackerman_State(state, input_speed, adjust);
-        break;
-    }
-    case CAR_SUNRISE:
-    {
-        Mecanum_State(state, input_speed, adjust);
         break;
     }
     default:

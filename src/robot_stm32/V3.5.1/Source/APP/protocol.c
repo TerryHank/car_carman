@@ -266,8 +266,6 @@ void Upper_Data_Parse_Low_Battery(uint8_t *data_buf, uint8_t num)
 	}
 	#endif
 
-    printf("CMD: func=0x%02X len=%d
-", *(data_buf + 3), num);
 	uint8_t func_id = *(data_buf + 3);
 	// DEBUG("func_id=%d ", func_id);
 	switch (func_id)
@@ -368,8 +366,6 @@ void Upper_Data_Parse(uint8_t *data_buf, uint8_t num)
 	// 	return;
 	// }
 
-    printf("CMD: func=0x%02X len=%d
-", *(data_buf + 3), num);
 	uint8_t func_id = *(data_buf + 3);
 	// DEBUG("func_id=%d ", func_id);
 	switch (func_id)
@@ -476,8 +472,7 @@ void Upper_Data_Parse(uint8_t *data_buf, uint8_t num)
 		int8_t motor_3 = *(data_buf + 6);
 		int8_t motor_4 = *(data_buf + 7);
 		// uint8_t pid = *(data_buf + 8);
-		printf("MOTOR_CMD: m1=%d m2=%d m3=%d m4=%d
-", %d, %d, %d", motor_1, motor_2, motor_3, motor_4);
+		DEBUG("motor=%d, %d, %d, %d", motor_1, motor_2, motor_3, motor_4);
 		
 		int16_t motor_pulse = MOTOR_MAX_PULSE - MOTOR_IGNORE_PULSE;
 		if (Motion_Get_Car_Type() == CAR_SUNRISE)
@@ -928,8 +923,7 @@ void Upper_CAN_Execute_Command(uint8_t func, uint8_t* parm)
 		int8_t motor_2 = parm[1];
 		int8_t motor_3 = parm[2];
 		int8_t motor_4 = parm[3];
-		printf("MOTOR_CMD: m1=%d m2=%d m3=%d m4=%d
-", %d, %d, %d", motor_1, motor_2, motor_3, motor_4);
+		DEBUG("motor=%d, %d, %d, %d", motor_1, motor_2, motor_3, motor_4);
 		
 		int16_t motor_pulse = MOTOR_MAX_PULSE - MOTOR_IGNORE_PULSE;
 		if (Motion_Get_Car_Type() == CAR_SUNRISE)
