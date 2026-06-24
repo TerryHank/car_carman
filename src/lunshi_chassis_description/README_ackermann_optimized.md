@@ -39,10 +39,10 @@ ros2 launch lunshi_chassis_description display_ackermann.launch.py model:=lunshi
 
 ## 几何参数
 
-- wheelbase: `0.3622966 m`
-- steering_track_width: `0.2649568 m`
-- traction_track_width: `0.2454000 m`
-- wheel radius: `0.05852 m`
+- wheelbase: `0.362295943 m`
+- steering_track_width: `0.264956799 m`
+- traction_track_width: `0.245400019 m`
+- wheel radius: `0.058528263 m`
 
 ## 传感器位姿
 

@@ -8,11 +8,7 @@ import random
 import threading
 from math import pi
 from time import sleep
-from Rosmaster_Lib import Rosmaster
-try:
-	from yaw_hold import YawHoldController
-except ImportError:
-	from yahboomcar_bringup.yaw_hold import YawHoldController
+from .Rosmaster_Lib import Rosmaster
 
 #ros lib
 import rclpy
@@ -23,12 +19,13 @@ from sensor_msgs.msg import Imu,MagneticField, JointState
 from rclpy.clock import Clock
 
 #from dynamic_reconfigure.server import Server
-car_type_dic={
-    'R2':5,
-    'NONE':-1
-}
 IMU_RAW_SCALE = 1000.0
 
+car_type_dic={
+    'R2':5,
+    'X3':1,
+    'NONE':-1
+}
 class yahboomcar_driver(Node):
 	def __init__(self, name):
 		super().__init__(name)
@@ -36,8 +33,6 @@ class yahboomcar_driver(Node):
 		self.RA2DE = 180 / pi
 		self.car = Rosmaster()
 		self.car.set_car_type(5)
-		self.filtered_imu_yaw = None
-		self.filtered_imu_yaw_time_ns = None
 		#get parameter
 		self.declare_parameter('car_type', 'R2')
 		self.car_type = self.get_parameter('car_type').get_parameter_value().string_value
@@ -51,57 +46,18 @@ class yahboomcar_driver(Node):
 		self.declare_parameter('xlinear_limit', 1.0)
 		self.xlinear_limit = self.get_parameter('xlinear_limit').get_parameter_value().double_value
 		print (self.xlinear_limit)
-		self.declare_parameter('min_xlinear_speed', 0.0)
-		self.min_xlinear_speed = abs(self.get_parameter('min_xlinear_speed').get_parameter_value().double_value)
-		print (self.min_xlinear_speed)
 		self.declare_parameter('ylinear_limit', 1.0)
 		self.ylinear_limit = self.get_parameter('ylinear_limit').get_parameter_value().double_value
 		print (self.ylinear_limit)
 		self.declare_parameter('angular_limit', 1.0)
 		self.angular_limit = self.get_parameter('angular_limit').get_parameter_value().double_value
 		print (self.angular_limit)
-		self.declare_parameter('wheelbase', 0.36)
-		self.wheelbase = self.get_parameter('wheelbase').get_parameter_value().double_value
-		print (self.wheelbase)
-		self.declare_parameter('max_steering_angle', 45.0)
-		self.max_steering_angle = self.get_parameter('max_steering_angle').get_parameter_value().double_value
-		print (self.max_steering_angle)
 		self.declare_parameter('nav_use_rotvel', False)
 		self.nav_use_rotvel = self.get_parameter('nav_use_rotvel').get_parameter_value().bool_value
 		print (self.nav_use_rotvel)
-		self.declare_parameter('linear_direction', -1.0)
-		self.linear_direction = self.get_parameter('linear_direction').get_parameter_value().double_value
-		if self.linear_direction >= 0:
-			self.linear_direction = 1.0
-		else:
-			self.linear_direction = -1.0
-		print (self.linear_direction)
-		self.declare_parameter('yaw_hold_enabled', True)
-		self.yaw_hold_enabled = self.get_parameter('yaw_hold_enabled').get_parameter_value().bool_value
-		print (self.yaw_hold_enabled)
-		self.declare_parameter('yaw_hold_cmd_deadband', 0.01)
-		self.yaw_hold_cmd_deadband = abs(self.get_parameter('yaw_hold_cmd_deadband').get_parameter_value().double_value)
-		print (self.yaw_hold_cmd_deadband)
-		self.declare_parameter('yaw_hold_min_speed', 0.05)
-		self.yaw_hold_min_speed = abs(self.get_parameter('yaw_hold_min_speed').get_parameter_value().double_value)
-		print (self.yaw_hold_min_speed)
-		self.declare_parameter('yaw_hold_kp_per_mps', 8.0)
-		self.yaw_hold_kp_per_mps = self.get_parameter('yaw_hold_kp_per_mps').get_parameter_value().double_value
-		print (self.yaw_hold_kp_per_mps)
-		self.declare_parameter('yaw_hold_angular_limit', 0.30)
-		self.yaw_hold_angular_limit = abs(self.get_parameter('yaw_hold_angular_limit').get_parameter_value().double_value)
-		print (self.yaw_hold_angular_limit)
-		self.yaw_hold = YawHoldController(
-			enabled=self.yaw_hold_enabled,
-			cmd_deadband=self.yaw_hold_cmd_deadband,
-			min_speed=self.yaw_hold_min_speed,
-			kp_per_mps=self.yaw_hold_kp_per_mps,
-			angular_limit=self.yaw_hold_angular_limit,
-		)
 
 		#create subcriber
 		self.sub_cmd_vel = self.create_subscription(Twist,"cmd_vel",self.cmd_vel_callback,1)
-		self.sub_imu_filtered = self.create_subscription(Imu,"/imu/data",self.imu_filtered_callback,10)
 		self.sub_RGBLight = self.create_subscription(Int32,"RGBLight",self.RGBLightcallback,100)
 		self.sub_BUzzer = self.create_subscription(Bool,"Buzzer",self.Buzzercallback,100)
 
@@ -120,26 +76,6 @@ class yahboomcar_driver(Node):
 		self.edition = Float32()
 		self.edition.data = 1.0
 		self.car.create_receive_threading()
-	def euler_to_quaternion(self, roll, pitch, yaw):
-		cy = math.cos(yaw * 0.5)
-		sy = math.sin(yaw * 0.5)
-		cp = math.cos(pitch * 0.5)
-		sp = math.sin(pitch * 0.5)
-		cr = math.cos(roll * 0.5)
-		sr = math.sin(roll * 0.5)
-		qw = cr * cp * cy + sr * sp * sy
-		qx = sr * cp * cy - cr * sp * sy
-		qy = cr * sp * cy + sr * cp * sy
-		qz = cr * cp * sy - sr * sp * cy
-		return qx, qy, qz, qw
-	def quaternion_to_yaw(self, q):
-		siny_cosp = 2.0 * (q.w * q.z + q.x * q.y)
-		cosy_cosp = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
-		return math.atan2(siny_cosp, cosy_cosp)
-	def imu_filtered_callback(self,msg):
-		if not isinstance(msg, Imu): return
-		self.filtered_imu_yaw = self.quaternion_to_yaw(msg.orientation)
-		self.filtered_imu_yaw_time_ns = self.get_clock().now().nanoseconds
 	#callback function
 	def cmd_vel_callback(self,msg):
         # 小车运动控制，订阅者回调函数
@@ -147,30 +83,11 @@ class yahboomcar_driver(Node):
 		if not isinstance(msg, Twist): return
         # 下发线速度和角速度
         # Issue linear vel and angular vel
-		# FUNC_MOTION → STM32 Ackerman_Ctrl() 解算
-		# Vx: mm/s, Vy: 舵机角度(deg), Vz: 0(由固件处理)
-		linear_x = max(-self.xlinear_limit, min(self.xlinear_limit, msg.linear.x))
-		if abs(linear_x) > 1.0e-4:
-			min_linear_x = min(abs(self.xlinear_limit), self.min_xlinear_speed)
-			if abs(linear_x) < min_linear_x:
-				linear_x = math.copysign(min_linear_x, linear_x)
-		angular_z = max(-self.angular_limit, min(self.angular_limit, msg.angular.z))
-		_, _, raw_yaw = self.car.get_imu_attitude_data()
-		current_yaw = raw_yaw
-		if self.filtered_imu_yaw is not None and self.filtered_imu_yaw_time_ns is not None:
-			age_sec = (self.get_clock().now().nanoseconds - self.filtered_imu_yaw_time_ns) / 1000000000.0
-			if age_sec < 0.5:
-				current_yaw = self.filtered_imu_yaw
-		angular_z = self.yaw_hold.update(linear_x, angular_z, current_yaw)
-		angular_z = max(-self.angular_limit, min(self.angular_limit, angular_z))
-		if abs(linear_x) > 1.0e-4:
-			steering_angle = math.atan(angular_z * self.wheelbase / linear_x) * self.RA2DE
-			steering_angle = max(-self.max_steering_angle, min(self.max_steering_angle, steering_angle))
-		else:
-			steering_angle = 0.0
-		vx = linear_x * 1000.0 * self.linear_direction
-		vy = -steering_angle
-		self.car.set_motion(vx, vy, 0)
+		vx = msg.linear.x*1.0
+        #vy = msg.linear.y/1000.0*180.0/3.1416    #Radian system
+		vy = msg.linear.y*1.0
+		angular = msg.angular.z*1.0    # wait for change
+		self.car.set_car_motion(vx, vy, angular)
 		# self.car.set_car_motion(vx*1.8, vy, angular)
 		# self.get_logger().info("cmd_vel_callback: vx = {}, vy = {}, angular = {},".format(vx, vy, angular))
         #print(self.nav_use_rotvel)
@@ -216,7 +133,6 @@ class yahboomcar_driver(Node):
 		mx = mx * 1.0
 		my = my * 1.0
 		mz = mz * 1.0
-		roll, pitch, yaw = self.car.get_imu_attitude_data()
 		vx, vy, angular = self.car.get_motion_data()
 		# self.get_logger().info("get_motion_data: vx = {}, vy = {}, angular = {},".format(vx, vy, angular))
 		
@@ -224,12 +140,6 @@ class yahboomcar_driver(Node):
 		# Publish gyroscope data
 		imu.header.stamp = time_stamp.to_msg()
 		imu.header.frame_id = self.imu_link
-		qx, qy, qz, qw = self.euler_to_quaternion(roll, pitch, yaw)
-		imu.orientation.x = qx
-		imu.orientation.y = qy
-		imu.orientation.z = qz
-		imu.orientation.w = qw
-		# STM32 sends ICM gyro/accel SI values multiplied by 1000.
 		imu.linear_acceleration.x = ax / IMU_RAW_SCALE
 		imu.linear_acceleration.y = ay / IMU_RAW_SCALE
 		imu.linear_acceleration.z = az / IMU_RAW_SCALE
@@ -245,7 +155,7 @@ class yahboomcar_driver(Node):
 		
 		# 将小车当前的线速度和角速度发布出去
 		# Publish the current linear vel and angular vel of the car
-		twist.linear.x = vx * self.linear_direction    #velocity in axis 
+		twist.linear.x = vx*1.0    #velocity in axis 
 		twist.linear.y = vy*1000*1.0   #steer angle
 		#twist.linear.y = vy   #steer angle
 		#twist.angular.z = angular

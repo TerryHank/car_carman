@@ -83,15 +83,15 @@ def generate_launch_description():
         parameters=[imu_filter_config]
     )
 
-    ekf_node = Node(
-        package='robot_localization',
-        executable='ekf_node',
-        name='ekf_filter_node',
-        parameters=[os.path.join(
-            get_package_share_directory('yahboomcar_bringup'),
-            'param',
-            'ekf_odom_only.yaml')],
-        remappings=[('/odometry/filtered', '/odom')]
+    ekf_node = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource([os.path.join(
+            get_package_share_directory('robot_localization'), 'launch'),
+            '/ekf_x1_x3_launch.py'])
+    )
+
+    yahboom_joy_node = Node(
+        package='yahboomcar_ctrl',
+        executable='yahboom_joy_X3',
     )
 
     return LaunchDescription([
@@ -106,5 +106,6 @@ def generate_launch_description():
         driver_node,
         base_node,
         imu_filter_node,
-        ekf_node
+        ekf_node,
+        yahboom_joy_node
     ])

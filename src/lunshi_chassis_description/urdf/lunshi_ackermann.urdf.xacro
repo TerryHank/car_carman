@@ -5,10 +5,10 @@
   <xacro:arg name="use_gazebo" default="false"/>
 
   <!-- Geometry measured from the user's current chassis URDF / meshes. Units: m, rad. -->
-  <xacro:property name="wheelbase" value="0.3622966"/>
-  <xacro:property name="steering_track_width" value="0.2649568"/>
-  <xacro:property name="traction_track_width" value="0.2454000"/>
-  <xacro:property name="wheel_radius" value="0.05852"/>
+  <xacro:property name="wheelbase" value="0.362295943"/>
+  <xacro:property name="steering_track_width" value="0.264956799"/>
+  <xacro:property name="traction_track_width" value="0.245400019"/>
+  <xacro:property name="wheel_radius" value="0.058528263"/>
 
   <!-- SLAMTEC RPLIDAR S3 simulation parameters from the user-provided datasheet. -->
   <xacro:property name="s3_update_rate" value="10"/>

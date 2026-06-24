@@ -120,14 +120,14 @@
     <visual name="front_left_wheel_visual">
       <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
       <geometry>
-        <cylinder radius="0.0585" length="0.047" />
+        <cylinder radius="0.058528263" length="0.047" />
       </geometry>
       <material name="wheel_black" />
     </visual>
     <collision name="front_left_wheel_collision">
       <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
       <geometry>
-        <cylinder radius="0.0585" length="0.047" />
+        <cylinder radius="0.058528263" length="0.047" />
       </geometry>
     </collision>
   </link>
@@ -140,14 +140,14 @@
     <visual name="front_right_wheel_visual">
       <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
       <geometry>
-        <cylinder radius="0.0585" length="0.047" />
+        <cylinder radius="0.058528263" length="0.047" />
       </geometry>
       <material name="wheel_black" />
     </visual>
     <collision name="front_right_wheel_collision">
       <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
       <geometry>
-        <cylinder radius="0.0585" length="0.047" />
+        <cylinder radius="0.058528263" length="0.047" />
       </geometry>
     </collision>
   </link>
@@ -160,14 +160,14 @@
     <visual name="rear_left_wheel_visual">
       <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
       <geometry>
-        <cylinder radius="0.0585" length="0.047" />
+        <cylinder radius="0.058528263" length="0.047" />
       </geometry>
       <material name="wheel_black" />
     </visual>
     <collision name="rear_left_wheel_collision">
       <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
       <geometry>
-        <cylinder radius="0.0585" length="0.047" />
+        <cylinder radius="0.058528263" length="0.047" />
       </geometry>
     </collision>
   </link>
@@ -180,14 +180,14 @@
     <visual name="rear_right_wheel_visual">
       <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
       <geometry>
-        <cylinder radius="0.0585" length="0.047" />
+        <cylinder radius="0.058528263" length="0.047" />
       </geometry>
       <material name="wheel_black" />
     </visual>
     <collision name="rear_right_wheel_collision">
       <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
       <geometry>
-        <cylinder radius="0.0585" length="0.047" />
+        <cylinder radius="0.058528263" length="0.047" />
       </geometry>
     </collision>
   </link>
