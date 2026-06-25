@@ -52,6 +52,7 @@
     <color rgba="0.1 0.35 0.9 0.18" />
   </material>
   <link name="base_footprint" />
+  <link name="imu_link" />
   <link name="base_link">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -1258,6 +1259,11 @@
     <child link="base_link" />
     <origin xyz="0 0 0.058528263" rpy="0 0 0" />
   </joint>
+  <joint name="base_imu" type="fixed">
+    <parent link="base_link" />
+    <child link="imu_link" />
+    <origin xyz="-0.05 0.0 0.05" rpy="0 3.1415 1.5707" />
+  </joint>
   <link name="front_left_wheel">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -1475,7 +1481,7 @@
   <joint name="laser_frame_joint" type="fixed">
     <parent link="rplidar_s3_link" />
     <child link="laser_frame" />
-    <origin xyz="0 0 0.035" rpy="0 0 0" />
+    <origin xyz="0 0 0.035" rpy="0 0 3.141592653589793" />
   </joint>
   <joint name="hik_camera_joint" type="fixed">
     <parent link="base_link" />

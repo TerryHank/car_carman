@@ -520,11 +520,22 @@ void Upper_Data_Parse(uint8_t *data_buf, uint8_t num)
 
 		if (Vx_recv == 0 && Vy_recv == 0 && Vz_recv == 0)
 		{
+			if (Motion_Get_Car_Type() == CAR_ACKERMAN)
+			{
+				Ackerman_Steering(0);
+			}
 			Motion_Stop(STOP_BRAKE);
 		}
 		else
 		{
-			Motion_Ctrl(Vx_recv, Vy_recv, Vz_recv, (adjust==0?0:1));
+			if (Motion_Get_Car_Type() == CAR_ACKERMAN)
+			{
+				Motion_Ctrl(-Vx_recv, Vy_recv, Vz_recv, (adjust==0?0:1));
+			}
+			else
+			{
+				Motion_Ctrl(Vx_recv, Vy_recv, Vz_recv, (adjust==0?0:1));
+			}
 		}
 		break;
 	}
@@ -967,7 +978,14 @@ void Upper_CAN_Execute_Command(uint8_t func, uint8_t* parm)
 		}
 		else
 		{
-			Motion_Ctrl(Vx_recv*10, Vy_recv*10, Vz_recv*10, (adjust==0?0:1));
+			if (Motion_Get_Car_Type() == CAR_ACKERMAN)
+			{
+				Motion_Ctrl(-Vx_recv*10, Vy_recv*10, Vz_recv*10, (adjust==0?0:1));
+			}
+			else
+			{
+				Motion_Ctrl(Vx_recv*10, Vy_recv*10, Vz_recv*10, (adjust==0?0:1));
+			}
 		}
 		break;
 	}

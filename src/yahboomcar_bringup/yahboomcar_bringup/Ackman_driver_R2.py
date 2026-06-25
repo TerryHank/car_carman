@@ -64,7 +64,14 @@ class yahboomcar_driver(Node):
 		self.declare_parameter('steering_limit', 30.0)
 		self.steering_limit = self.get_parameter('steering_limit').get_parameter_value().double_value
 		print (self.steering_limit)
+		self.declare_parameter('motion_command_rate', 20.0)
+		self.motion_command_rate = self.get_parameter('motion_command_rate').get_parameter_value().double_value
+		if self.motion_command_rate < 1.0:
+			self.motion_command_rate = 1.0
+		print (self.motion_command_rate)
 		self._last_cmd_log_time = 0.0
+		self._motion_cmd_lock = threading.Lock()
+		self._motion_cmd = (0.0, 0.0, 0.0)
 
 		#create subcriber
 		self.sub_cmd_vel = self.create_subscription(Twist,"cmd_vel",self.cmd_vel_callback,1)
@@ -86,13 +93,15 @@ class yahboomcar_driver(Node):
 		self.edition = Float32()
 		self.edition.data = 1.0
 		self.car.create_receive_threading()
+		self.send_motion_period = 1.0 / self.motion_command_rate
+		self.motion_timer = self.create_timer(self.send_motion_period, self.send_motion_command)
 	#callback function
 	def cmd_vel_callback(self,msg):
         # 小车运动控制，订阅者回调函数
         # Car motion control, subscriber callback function
 		if not isinstance(msg, Twist): return
         # 下发线速度和角速度
-        # Issue linear vel and angular vel
+		# Issue linear vel and angular vel
 		vx = max(-self.xlinear_limit, min(self.xlinear_limit, msg.linear.x*1.0))
         # R2 odometry is based on the steering-angle feedback in vel_raw.linear.y.
         # Standard cmd_vel users publish yaw rate on angular.z, so convert that to
@@ -106,9 +115,11 @@ class yahboomcar_driver(Node):
 				steer = 0.0
 		steer = max(-self.steering_limit, min(self.steering_limit, steer))
 		if self.nav_use_rotvel:
-			self.car.set_motion(vx * 1000.0, 0.0, angular * 1000.0)
+			motion_cmd = (vx * 1000.0, 0.0, angular * 1000.0)
 		else:
-			self.car.set_motion(vx * 1000.0, steer, 0.0)
+			motion_cmd = (vx * 1000.0, steer, 0.0)
+		with self._motion_cmd_lock:
+			self._motion_cmd = motion_cmd
 		now = Clock().now().nanoseconds / 1e9
 		if now - self._last_cmd_log_time > 0.5:
 			self._last_cmd_log_time = now
@@ -116,6 +127,12 @@ class yahboomcar_driver(Node):
 				msg.linear.x, msg.angular.z, vx, steer, str(self.nav_use_rotvel)))
 		# self.get_logger().info("cmd_vel_callback: vx = {}, steer = {}, angular = {},".format(vx, steer, angular))
         #print(self.nav_use_rotvel)
+
+	def send_motion_command(self):
+		with self._motion_cmd_lock:
+			vx, vy, vz = self._motion_cmd
+		self.car.set_motion(vx, vy, vz)
+
 	def RGBLightcallback(self,msg):
         # 流水灯控制，服务端回调函数 RGBLight control
 		if not isinstance(msg, Int32): return
@@ -180,7 +197,7 @@ class yahboomcar_driver(Node):
 		
 		# 将小车当前的线速度和角速度发布出去
 		# Publish the current linear vel and angular vel of the car
-		twist.linear.x = vx*1.0    #velocity in axis 
+		twist.linear.x = vx*1.0    #velocity in axis
 		twist.linear.y = vy*1000*1.0   #steer angle
 		#twist.linear.y = vy   #steer angle
 		#twist.angular.z = angular

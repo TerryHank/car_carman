@@ -11,6 +11,7 @@ rplidar_s3_link:
 laser_frame:
   parent: rplidar_s3_link
   xyz: [0.000, 0.000, 0.035]
+  rpy: [0.0, 0.0, 3.141592653589793]
 
 hik_camera_link:
   parent: base_link

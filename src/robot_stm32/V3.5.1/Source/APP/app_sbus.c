@@ -40,6 +40,8 @@ int16_t g_sbus_speed_Z = 0;
 #define SBUS_AKM_MID_SPEED_MM_S   1000  // 1.0 m/s
 #define SBUS_AKM_HIGH_SPEED_MM_S  2000  // 2.0 m/s
 #define SBUS_STICK_MAX_DELTA      800   // SBUS endpoint delta from middle value
+#define SBUS_STEER_CH_INDEX       0     // CH1: steering stick
+#define SBUS_STEER_CH_REVERSED    1     // Receiver CH1 decreases when the stick turns left
 
 static int16_t SBUS_Get_Akm_Speed_Limit(void)
 {
@@ -56,6 +58,16 @@ static int16_t SBUS_Scale_Akm_Throttle(int16_t value_x)
     if (speed > speed_limit) speed = speed_limit;
     if (speed < -speed_limit) speed = -speed_limit;
     return (int16_t)speed;
+}
+
+static int16_t SBUS_Get_Steer_Delta(void)
+{
+    int16_t channel = g_sbus_channels[SBUS_STEER_CH_INDEX];
+#if SBUS_STEER_CH_REVERSED
+    return SBUS_MIDDLE_VALUE - channel;
+#else
+    return channel - SBUS_MIDDLE_VALUE;
+#endif
 }
 
 
@@ -165,7 +177,7 @@ void SBUS_Handle(void)
         // 控制小车运动
         int16_t value_x = -(g_sbus_channels[2] - SBUS_MIDDLE_VALUE);
         int16_t value_y = (g_sbus_channels[3] - SBUS_MIDDLE_VALUE);
-        int16_t value_z = (g_sbus_channels[0] - SBUS_MIDDLE_VALUE);
+        int16_t value_z = SBUS_Get_Steer_Delta();
         if (value_x > -60 && value_x < 60) value_x = 0;
         if (value_y > -60 && value_y < 60) value_y = 0;
         if (value_z > -60 && value_z < 60) value_z = 0;

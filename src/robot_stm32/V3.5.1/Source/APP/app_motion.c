@@ -226,11 +226,11 @@ void Motion_Get_Speed(car_data_t* car)
     }
     case CAR_ACKERMAN:
     {
-        car->Vx = (speed_mm[1] + speed_mm[0]) / 2;
+        car->Vx = -((speed_mm[1] + speed_mm[0]) / 2);
         car->Vy = Ackerman_Get_Steer_Angle();
-        car->Vz = -(speed_mm[1] - speed_mm[0]) * 1000 / robot_APB;
+        car->Vz = (speed_mm[1] - speed_mm[0]) * 1000 / robot_APB;
         break;
-    }    
+    }
     case CAR_SUNRISE:
     {
         car->Vx = (speed_mm[0] + speed_mm[1] + speed_mm[2] + speed_mm[3]) / 4;

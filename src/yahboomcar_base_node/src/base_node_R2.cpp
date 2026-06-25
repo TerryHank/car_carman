@@ -19,6 +19,7 @@
 #include <string>
 
 #include <chrono>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <string>
@@ -41,6 +42,10 @@ class OdomPublisher:public rclcpp ::Node
    double linear_velocity_x_ = 0.0;
    double linear_velocity_y_ = 0.0;
    double wheelbase_ = 0.362295943;
+   double linear_deadband_ = 0.005;
+   double steering_deadband_ = 1.0;
+   double steering_offset_ = 0.0;
+   double max_dt_ = 0.2;
    bool pub_odom_tf_ = false;
    rclcpp::Time last_vel_time_  ;
 	public:
@@ -52,10 +57,18 @@ class OdomPublisher:public rclcpp ::Node
             this->declare_parameter<std::string>("base_footprint_frame","base_footprint"); 
             this->declare_parameter<double>("linear_scale_x",1.0);
             this->declare_parameter<double>("linear_scale_y",1.0);
+            this->declare_parameter<double>("linear_deadband",0.005);
+            this->declare_parameter<double>("steering_deadband",1.0);
+            this->declare_parameter<double>("steering_offset",0.0);
+            this->declare_parameter<double>("max_dt",0.2);
             this->declare_parameter<bool>("pub_odom_tf",true);
 
             this->get_parameter<double>("linear_scale_x",linear_scale_x_);
             this->get_parameter<double>("linear_scale_y",linear_scale_y_);
+            this->get_parameter<double>("linear_deadband",linear_deadband_);
+            this->get_parameter<double>("steering_deadband",steering_deadband_);
+            this->get_parameter<double>("steering_offset",steering_offset_);
+            this->get_parameter<double>("max_dt",max_dt_);
             this->get_parameter<double>("wheelbase",wheelbase_);
             this->get_parameter<bool>("pub_odom_tf",pub_odom_tf_);
         tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
@@ -72,13 +85,21 @@ class OdomPublisher:public rclcpp ::Node
 	  	  	linear_velocity_x_ = msg->linear.x * linear_scale_x_;// scale = 1
     		linear_velocity_y_ = msg->linear.y * linear_scale_y_;
 			vel_dt_ = (curren_time - last_vel_time_).seconds();
+            if (vel_dt_ < 0.0) vel_dt_ = 0.0;
+            if (vel_dt_ > max_dt_) vel_dt_ = max_dt_;
             //std::cout<<"curren_time: "<<curren_time.seconds()<<std::endl;
            // std::cout<<"vel_dt: "<<vel_dt_<<std::endl;
     		last_vel_time_ = curren_time;
-			double steer_angle = linear_velocity_y_;
+            if (std::fabs(linear_velocity_x_) < linear_deadband_) linear_velocity_x_ = 0.0;
+			double steer_angle = linear_velocity_y_ - steering_offset_;
+            if (std::fabs(steer_angle) < steering_deadband_) steer_angle = 0.0;
 			double MI_PI = 3.1416;
-			double R = wheelbase_ / tan(steer_angle/180.0*MI_PI);
-			double angular_velocity_z_ = linear_velocity_x_/R;
+			double angular_velocity_z_ = 0.0;
+            if (std::fabs(steer_angle) > 0.0 && std::fabs(linear_velocity_x_) > 0.0)
+            {
+			    double R = wheelbase_ / std::tan(steer_angle/180.0*MI_PI);
+			    angular_velocity_z_ = linear_velocity_x_/R;
+            }
     		double delta_heading = angular_velocity_z_ * vel_dt_; //radians
     		double delta_x = (linear_velocity_x_ * cos(heading_)) * vel_dt_; //m
     		double delta_y = (linear_velocity_x_ * sin(heading_)) * vel_dt_; //m	

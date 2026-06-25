@@ -374,7 +374,7 @@
     <child link="rplidar_s3_link" />
   </joint>
   <joint name="laser_frame_joint" type="fixed">
-    <origin xyz="0 0 0.00990" rpy="0 0 0" />
+    <origin xyz="0 0 0.00990" rpy="0 0 3.141592653589793" />
     <parent link="rplidar_s3_link" />
     <child link="laser_frame" />
   </joint>

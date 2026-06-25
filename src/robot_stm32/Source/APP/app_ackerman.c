@@ -31,14 +31,14 @@ static int g_offset_yaw = 0;
 static int16_t g_speed_setup = 0;
 
 
-// 控制阿克曼舵机转动角度，左负右正。angle=±45
+// 控制阿克曼舵机转动角度，左正右负。angle=±45
 void Ackerman_Steering(int16_t angle)
 {
     akm_servo_angle = Math_Limit_int(angle, -AKM_ANGLE_LIMIT, AKM_ANGLE_LIMIT);
     PwmServo_Set_Angle(AKM_ANGLE_ID, Ackerman_Get_Default_Angle() + akm_servo_angle);
 }
 
-// 控制阿克曼舵机转动角度，并且根据角度更新左右电机的速度，左负右正。angle=±45
+// 控制阿克曼舵机转动角度，并且根据角度更新左右电机的速度，左正右负。angle=±45
 void Ackerman_Steering_with_car(int16_t angle)
 {
     Ackerman_Steering(angle);
@@ -53,7 +53,7 @@ void Ackerman_Steering_with_car(int16_t angle)
 // 获取阿克曼前轮舵机转向角度
 int16_t Ackerman_Get_Steer_Angle(void)
 {
-    return -akm_servo_angle;
+    return akm_servo_angle;
 }
 
 // 获取阿克曼前轮舵机默认角度
@@ -111,7 +111,7 @@ void Ackerman_Ctrl(int16_t V_x, int16_t V_y, int16_t V_z, uint8_t adjust)
 {
     akm_speed_fb = V_x;
     if (V_y != 0xff) 
-        akm_servo_angle = Math_Limit_int(-V_y, -AKM_ANGLE_LIMIT, AKM_ANGLE_LIMIT);
+        akm_servo_angle = Math_Limit_int(V_y, -AKM_ANGLE_LIMIT, AKM_ANGLE_LIMIT);
     akm_angle = akm_servo_angle * AtR;
     if (V_x == 0)
     {
@@ -124,7 +124,7 @@ void Ackerman_Ctrl(int16_t V_x, int16_t V_y, int16_t V_z, uint8_t adjust)
     }
     if (akm_servo_angle == 0)
     {
-        akm_speed_angle = -V_z/1000.0f;
+        akm_speed_angle = V_z/1000.0f;
         akm_angle = atanf(akm_speed_angle*AKM_LENGTH/akm_speed_fb);
         akm_servo_angle = Math_Limit_int(akm_angle*RtA, -AKM_ANGLE_LIMIT, AKM_ANGLE_LIMIT);
         Ackerman_Steering(akm_servo_angle);
