@@ -22,10 +22,6 @@ def generate_launch_description():
     enable_ekf = LaunchConfiguration('enable_ekf')
     enable_lidar = LaunchConfiguration('enable_lidar')
     pub_odom_tf = LaunchConfiguration('pub_odom_tf')
-    linear_deadband = LaunchConfiguration('linear_deadband')
-    steering_deadband = LaunchConfiguration('steering_deadband')
-    steering_offset = LaunchConfiguration('steering_offset')
-    dt_max = LaunchConfiguration('dt_max')
     lidar_udp_ip = LaunchConfiguration('lidar_udp_ip')
     lidar_udp_port = LaunchConfiguration('lidar_udp_port')
     lidar_scan_mode = LaunchConfiguration('lidar_scan_mode')
@@ -41,12 +37,6 @@ def generate_launch_description():
         parameters=[{'robot_description': robot_description, 'use_sim_time': use_sim_time}],
     )
 
-    joint_state_publisher = Node(
-        package='joint_state_publisher',
-        executable='joint_state_publisher',
-        output='screen',
-    )
-
     driver_node = Node(
         condition=IfCondition(enable_driver),
         package='yahboomcar_bringup',
@@ -54,8 +44,12 @@ def generate_launch_description():
         name='driver_node',
         output='screen',
         parameters=[{
-            'xlinear_limit': 0.30,
+            'xlinear_limit': 0.45,
             'angular_limit': 0.80,
+            'nav_use_rotvel': False,
+            'cmd_angular_to_steering': True,
+            'wheelbase': 0.362295943,
+            'steering_limit': 30.0,
         }],
     )
 
@@ -67,10 +61,6 @@ def generate_launch_description():
         parameters=[{
             'pub_odom_tf': pub_odom_tf,
             'wheelbase': 0.362295943,
-            'linear_deadband': ParameterValue(linear_deadband, value_type=float),
-            'steering_deadband': ParameterValue(steering_deadband, value_type=float),
-            'steering_offset': ParameterValue(steering_offset, value_type=float),
-            'dt_max': ParameterValue(dt_max, value_type=float),
         }],
     )
 
@@ -134,13 +124,9 @@ def generate_launch_description():
         DeclareLaunchArgument('enable_slam', default_value='true'),
         DeclareLaunchArgument('enable_lidar', default_value='true'),
         DeclareLaunchArgument('pub_odom_tf', default_value='false'),
-        DeclareLaunchArgument('linear_deadband', default_value='0.02'),
-        DeclareLaunchArgument('steering_deadband', default_value='1.0'),
-        DeclareLaunchArgument('steering_offset', default_value='0.0'),
-        DeclareLaunchArgument('dt_max', default_value='0.5'),
         DeclareLaunchArgument('lidar_udp_ip', default_value='192.168.11.2'),
         DeclareLaunchArgument('lidar_udp_port', default_value='8089'),
-        DeclareLaunchArgument('lidar_scan_mode', default_value='DenseBoost'),
+        DeclareLaunchArgument('lidar_scan_mode', default_value='Standard'),
         DeclareLaunchArgument(
             'slam_params_file',
             default_value=os.path.join(bringup_share, 'param', 'manual_slam_toolbox.yaml'),
@@ -149,7 +135,6 @@ def generate_launch_description():
             'ekf_params_file',
             default_value=os.path.join(bringup_share, 'param', 'ekf_manual_slam.yaml'),
         ),
-        joint_state_publisher,
         robot_state_publisher,
         driver_node,
         base_node,

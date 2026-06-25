@@ -68,6 +68,14 @@ def generate_launch_description():
     driver_node = Node(
         package='yahboomcar_bringup',
         executable='Ackman_driver_R2',
+        parameters=[{
+            'xlinear_limit': 0.30,
+            'angular_limit': 0.80,
+            'nav_use_rotvel': False,
+            'cmd_angular_to_steering': True,
+            'wheelbase': 0.362295943,
+            'steering_limit': 30.0,
+        }],
     )
 
     base_node = Node(

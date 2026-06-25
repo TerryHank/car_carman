@@ -23,6 +23,17 @@ __pycache__/
 
 # Backups and large local files
 backups/
+*.bak_*
+driver_ws_maps_src.zip
+.ipynb_checkpoints/
+.codex_backups/
+Listings/
+*.map
+*.lst
+build_log.txt
+stdout.txt
+stderr.txt
+*.uvguix.*
 
 # Binaries, firmware and outputs
 *.axf

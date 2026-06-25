@@ -1,0 +1,7 @@
+image: manual_slam_before_ackermann_turn_fix_20260624_235612.pgm
+mode: trinary
+resolution: 0.05
+origin: [-3.73, -4.69, 0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.25

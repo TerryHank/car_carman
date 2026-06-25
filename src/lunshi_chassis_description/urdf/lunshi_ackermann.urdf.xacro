@@ -1413,7 +1413,7 @@
     <child link="front_left_steering_link" />
     <origin xyz="0.181084631 0.132478341 0.0212070193" rpy="0 0 0" />
     <axis xyz="0 0 1" />
-    <limit lower="-0.6" upper="0.6" effort="20" velocity="4.0" />
+    <limit lower="-0.523599" upper="0.523599" effort="20" velocity="4.0" />
     <dynamics damping="0.15" friction="0.0" />
   </joint>
   <joint name="front_right_steering_joint" type="revolute">
@@ -1421,7 +1421,7 @@
     <child link="front_right_steering_link" />
     <origin xyz="0.181211312 -0.132478458 0.0219070193" rpy="0 0 0" />
     <axis xyz="0 0 1" />
-    <limit lower="-0.6" upper="0.6" effort="20" velocity="4.0" />
+    <limit lower="-0.523599" upper="0.523599" effort="20" velocity="4.0" />
     <dynamics damping="0.15" friction="0.0" />
   </joint>
   <link name="rplidar_s3_link">
@@ -1498,16 +1498,16 @@
     </hardware>
     <joint name="front_left_steering_joint">
       <command_interface name="position">
-        <param name="min">-0.6</param>
-        <param name="max">0.6</param>
+        <param name="min">-0.523599</param>
+        <param name="max">0.523599</param>
       </command_interface>
       <state_interface name="position" />
       <state_interface name="velocity" />
     </joint>
     <joint name="front_right_steering_joint">
       <command_interface name="position">
-        <param name="min">-0.6</param>
-        <param name="max">0.6</param>
+        <param name="min">-0.523599</param>
+        <param name="max">0.523599</param>
       </command_interface>
       <state_interface name="position" />
       <state_interface name="velocity" />

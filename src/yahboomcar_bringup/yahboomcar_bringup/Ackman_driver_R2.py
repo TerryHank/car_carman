@@ -55,6 +55,16 @@ class yahboomcar_driver(Node):
 		self.declare_parameter('nav_use_rotvel', False)
 		self.nav_use_rotvel = self.get_parameter('nav_use_rotvel').get_parameter_value().bool_value
 		print (self.nav_use_rotvel)
+		self.declare_parameter('cmd_angular_to_steering', True)
+		self.cmd_angular_to_steering = self.get_parameter('cmd_angular_to_steering').get_parameter_value().bool_value
+		print (self.cmd_angular_to_steering)
+		self.declare_parameter('wheelbase', 0.362295943)
+		self.wheelbase = self.get_parameter('wheelbase').get_parameter_value().double_value
+		print (self.wheelbase)
+		self.declare_parameter('steering_limit', 30.0)
+		self.steering_limit = self.get_parameter('steering_limit').get_parameter_value().double_value
+		print (self.steering_limit)
+		self._last_cmd_log_time = 0.0
 
 		#create subcriber
 		self.sub_cmd_vel = self.create_subscription(Twist,"cmd_vel",self.cmd_vel_callback,1)
@@ -83,13 +93,28 @@ class yahboomcar_driver(Node):
 		if not isinstance(msg, Twist): return
         # 下发线速度和角速度
         # Issue linear vel and angular vel
-		vx = msg.linear.x*1.0
-        #vy = msg.linear.y/1000.0*180.0/3.1416    #Radian system
-		vy = msg.linear.y*1.0
-		angular = msg.angular.z*1.0    # wait for change
-		self.car.set_car_motion(vx, vy, angular)
-		# self.car.set_car_motion(vx*1.8, vy, angular)
-		# self.get_logger().info("cmd_vel_callback: vx = {}, vy = {}, angular = {},".format(vx, vy, angular))
+		vx = max(-self.xlinear_limit, min(self.xlinear_limit, msg.linear.x*1.0))
+        # R2 odometry is based on the steering-angle feedback in vel_raw.linear.y.
+        # Standard cmd_vel users publish yaw rate on angular.z, so convert that to
+        # an Ackermann steering angle unless a native steering command is present.
+		steer = msg.linear.y*1.0
+		angular = max(-self.angular_limit, min(self.angular_limit, msg.angular.z*1.0))
+		if (not self.nav_use_rotvel) and self.cmd_angular_to_steering and abs(steer) < 1e-6 and abs(angular) > 1e-6:
+			if abs(vx) > 1e-3:
+				steer = math.degrees(math.atan(self.wheelbase * angular / vx))
+			else:
+				steer = 0.0
+		steer = max(-self.steering_limit, min(self.steering_limit, steer))
+		if self.nav_use_rotvel:
+			self.car.set_motion(vx * 1000.0, 0.0, angular * 1000.0)
+		else:
+			self.car.set_motion(vx * 1000.0, steer, 0.0)
+		now = Clock().now().nanoseconds / 1e9
+		if now - self._last_cmd_log_time > 0.5:
+			self._last_cmd_log_time = now
+			self.get_logger().info("cmd_vel: in_vx=%.3f in_wz=%.3f -> vx=%.3f steer=%.2f nav_use_rotvel=%s" % (
+				msg.linear.x, msg.angular.z, vx, steer, str(self.nav_use_rotvel)))
+		# self.get_logger().info("cmd_vel_callback: vx = {}, steer = {}, angular = {},".format(vx, steer, angular))
         #print(self.nav_use_rotvel)
 	def RGBLightcallback(self,msg):
         # 流水灯控制，服务端回调函数 RGBLight control
